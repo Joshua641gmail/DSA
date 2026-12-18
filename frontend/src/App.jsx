@@ -1,2 +1,21 @@
-import { useState } from "react";
-export default function App(){ const [text,setText]=useState(""); return <main><header><h1>Luganda Voice Intelligence</h1><p>Speech, language, and community feedback research</p></header><section><h2>Text playground</h2><p>Milestone 1 — React interface scaffold. Django API and AI capabilities will be connected next.</p><textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Type sample Luganda text here"/><p>{text.length} characters</p></section></main>;}
+import { Routes, Route, Navigate } from 'react-router-dom'
+import { Layout } from './components/Layout'
+import Home from './pages/Home'
+import Demo from './pages/Demo'
+import { About, Technology, UseCases, Research, Projects, Resources, Documentation, Contact } from './pages/Pages'
+
+export default function App(){
+ return <Layout><Routes>
+  <Route path="/" element={<Home/>}/>
+  <Route path="/about" element={<About/>}/>
+  <Route path="/technology" element={<Technology/>}/>
+  <Route path="/use-cases" element={<UseCases/>}/>
+  <Route path="/research" element={<Research/>}/>
+  <Route path="/projects" element={<Projects/>}/>
+  <Route path="/resources" element={<Resources/>}/>
+  <Route path="/demo" element={<Demo/>}/>
+  <Route path="/documentation" element={<Documentation/>}/>
+  <Route path="/contact" element={<Contact/>}/>
+  <Route path="*" element={<Navigate to="/" replace/>}/>
+ </Routes></Layout>
+}
