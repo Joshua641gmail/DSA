@@ -1,2 +1,0 @@
-import { useState } from "react";
-export default function App(){ const [text,setText]=useState(""); return <main><header><h1>Luganda Voice Intelligence</h1><p>Speech, language, and community feedback research</p></header><section><h2>Text playground</h2><p>Milestone 1 — React interface scaffold. Django API and AI capabilities will be connected next.</p><textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Type sample Luganda text here"/><p>{text.length} characters</p></section></main>;}
