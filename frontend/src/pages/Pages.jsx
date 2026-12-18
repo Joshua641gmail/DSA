@@ -1,0 +1,64 @@
+import { InfoPage, PageHero, CTA } from '../components/Sections'
+import { Link } from 'react-router-dom'
+import { ArrowUpRight, BookOpen, Code2, Database, FileText, Github, ShieldCheck } from 'lucide-react'
+
+export function About(){return <InfoPage eyebrow="ABOUT LVI" title="A language technology project grounded in local realities." intro="Luganda Voice Intelligence is an independent, student-led project exploring practical AI workflows for African-language voice data, beginning with Luganda." sections={[
+{title:"The challenge",text:"Many digital systems are designed around high-resource languages. This can make it harder to search, interpret and learn from information shared in local languages. Voice is especially important where people communicate more naturally by speaking than typing."},
+{title:"Our direction",text:"We are exploring a modular workflow that can eventually connect speech recognition, language understanding, translation and human review. The current public prototype demonstrates only a small text-analysis baseline."},
+{title:"How we build",text:"We aim to work openly, document limitations, test with real language speakers and evaluate systems before making claims about performance."},
+{title:"Who it is for",text:"Researchers, community organisations, educators, developers and institutions interested in inclusive language technology."}
+]}/>}
+
+export function Technology(){return <InfoPage eyebrow="TECHNOLOGY" title="A modular path from speech to useful insight." intro="The long-term system is designed as a sequence of replaceable components. This makes it possible to evaluate each stage independently and improve it without hiding how the system works." sections={[
+{title:"1. Speech input & transcription",text:"A future speech layer will accept recordings and produce transcripts with language and quality metadata. A production speech model is not connected in this prototype."},
+{title:"2. Language processing",text:"Language identification, normalisation and translation can help prepare content for downstream analysis. Luganda-specific evaluation is essential; translation should never be treated as ground truth."},
+{title:"3. Topic and sentiment exploration",text:"The current demo uses a small, transparent vocabulary baseline to show topic cues and sentiment cues. It is not a trained classifier and should not be used for consequential decisions."},
+{title:"4. Human review & reporting",text:"A useful system should allow people to inspect original text, correct errors, review evidence and export aggregate findings without exposing personal information."},
+{title:"5. Evaluation & deployment",text:"Future work will measure word error rate, language coverage, topic quality, latency, robustness and privacy under realistic conditions."}
+]}/>}
+
+export function UseCases(){return <InfoPage eyebrow="USE CASES" title="Where voice intelligence could make a difference." intro="These are potential applications to investigate with partners and language communities. They are not claims of current deployment." sections={[
+{title:"Community feedback",text:"Analyse voluntary feedback from service users to surface recurring themes such as water access, health services, education and infrastructure."},
+{title:"Radio and public discussion",text:"Create searchable transcripts and topic summaries from consented radio recordings, supporting journalists and researchers."},
+{title:"Agricultural information",text:"Explore voice-first access to agricultural information for farmers who prefer local-language interaction."},
+{title:"Education and accessibility",text:"Investigate transcription and learning support tools for teachers, learners and families communicating in local languages."},
+{title:"Research and public-interest data",text:"Help research teams organise language data with transparent workflows, documented consent and careful human validation."}
+]}/>}
+
+export function Research(){return <InfoPage eyebrow="RESEARCH & RESPONSIBILITY" title="Good AI starts with good evidence." intro="Language systems can fail in subtle ways: dialect variation, spelling differences, code-switching, background noise and uneven data coverage all matter." sections={[
+{title:"Evaluation before claims",text:"We will document datasets, splits, annotation methods and metrics. Speech systems should be measured with word error rate and human review; classifiers should be evaluated per class and language variety."},
+{title:"Language community involvement",text:"Speakers and language experts should help define acceptable outputs, identify errors and guide dataset collection. A model score alone cannot establish cultural or linguistic quality."},
+{title:"Privacy and consent",text:"Recordings can contain names, locations and sensitive information. Any real data collection requires informed consent, data minimisation, retention rules and secure handling."},
+{title:"Bias and limitations",text:"A model may perform differently across dialects, ages, accents, recording devices and social settings. Results must communicate uncertainty and avoid automated high-stakes decisions."},
+{title:"Open and reproducible work",text:"Where licences and consent allow, we intend to publish documentation, evaluation methods and reusable code so others can inspect and improve the work."}
+]}/>}
+
+export function Projects(){return <><PageHero eyebrow="PROJECTS" title="Experiments that move the idea forward." intro="A transparent record of what exists today and what we intend to investigate next."/><section className="project-list">
+ <article className="project-card project-featured"><div className="project-top"><span>01 / ACTIVE PROTOTYPE</span><span className="status-pill">IN DEVELOPMENT</span></div><h2>Luganda Voice Intelligence</h2><p>A web-based exploration of community language data, with a Django API and React interface. The current version demonstrates baseline analysis of typed text.</p><div className="tag-row"><span>Python</span><span>Django</span><span>React</span><span>NLP foundations</span></div><Link to="/demo" className="text-link">Explore prototype <ArrowUpRight size={16}/></Link></article>
+ <article className="project-card"><div className="project-top"><span>02 / RESEARCH DIRECTION</span><span className="status-pill status-muted">PLANNED</span></div><h2>Luganda speech pipeline</h2><p>Investigate speech-to-text models, language coverage, transcription quality and practical deployment constraints.</p><div className="tag-row"><span>Speech AI</span><span>Evaluation</span><span>Datasets</span></div></article>
+ <article className="project-card"><div className="project-top"><span>03 / RESEARCH DIRECTION</span><span className="status-pill status-muted">PLANNED</span></div><h2>Community insight explorer</h2><p>Explore a privacy-conscious interface for human-reviewed themes and patterns in community feedback.</p><div className="tag-row"><span>Data analysis</span><span>Human review</span><span>Visualisation</span></div></article>
+ </section><CTA/></>}
+
+export function Resources(){return <><PageHero eyebrow="RESOURCES" title="A growing library for builders and researchers." intro="Use these starting points to learn about African language technology, speech systems and responsible AI. External resources are provided as references, not endorsements."/><section className="resource-grid">
+ <a className="resource-card" href="https://github.com/SunbirdAI" target="_blank" rel="noreferrer"><Github/><span>OPEN SOURCE</span><h3>Sunbird AI on GitHub</h3><p>Explore public repositories and tools from a Ugandan AI organisation.</p><ArrowUpRight/></a>
+ <a className="resource-card" href="https://huggingface.co/Sunbird" target="_blank" rel="noreferrer"><Database/><span>MODEL HUB</span><h3>Sunbird AI on Hugging Face</h3><p>Discover African-language models and related research artefacts.</p><ArrowUpRight/></a>
+ <a className="resource-card" href="https://sunbird.ai/resources/" target="_blank" rel="noreferrer"><BookOpen/><span>RESEARCH LIBRARY</span><h3>Sunbird AI resources</h3><p>Research papers, datasets, reports and technical documentation.</p><ArrowUpRight/></a>
+ <a className="resource-card" href="https://www.djangoproject.com/" target="_blank" rel="noreferrer"><Code2/><span>DEVELOPMENT</span><h3>Django documentation</h3><p>Official documentation for the Python web framework used by the API.</p><ArrowUpRight/></a>
+ <a className="resource-card" href="https://react.dev/" target="_blank" rel="noreferrer"><Code2/><span>DEVELOPMENT</span><h3>React documentation</h3><p>Official learning resources for building the frontend interface.</p><ArrowUpRight/></a>
+ <a className="resource-card" href="https://www.unesco.org/en/artificial-intelligence/recommendation-ethics" target="_blank" rel="noreferrer"><ShieldCheck/><span>RESPONSIBLE AI</span><h3>UNESCO AI ethics recommendation</h3><p>A global framework for human rights and responsible AI development.</p><ArrowUpRight/></a>
+ </section><CTA/></>}
+
+export function Documentation(){return <><PageHero eyebrow="DOCUMENTATION" title="Build, run and understand the prototype." intro="This page documents the current local development setup. It is intentionally honest about what the prototype does and does not do."/><section className="docs-layout"><aside className="docs-nav"><b>ON THIS PAGE</b><a href="#architecture">Architecture</a><a href="#setup">Local setup</a><a href="#api">API reference</a><a href="#limits">Known limitations</a></aside><div className="docs-content">
+ <article id="architecture"><h2>Architecture</h2><p>The frontend is a React single-page application. The backend is a Django API. During local development, Vite serves the frontend on port 5173 and Django serves the API on port 8000.</p><pre>Browser → React UI → Django API → baseline analysis service</pre></article>
+ <article id="setup"><h2>Local setup</h2><p>Install Python 3.10+ and Node.js 18+. In <code>backend</code>, create a virtual environment, install requirements, run migrations and start Django. In <code>frontend</code>, run <code>npm install</code> then <code>npm run dev</code>.</p></article>
+ <article id="api"><h2>API reference</h2><div className="api-row"><code>GET /api/health/</code><span>Service status</span></div><div className="api-row"><code>POST /api/analyze/</code><span>Text analysis; JSON body: <code>{"{ text: string }"}</code></span></div><div className="api-row"><code>POST /api/contact/</code><span>Demo form validation; no message storage or email delivery</span></div></article>
+ <article id="limits"><h2>Known limitations</h2><ul><li>No speech recognition model is connected.</li><li>The analysis vocabulary is small and rule-based.</li><li>No user accounts, persistent feedback store or production security configuration.</li><li>No validated accuracy or language coverage claims.</li><li>Do not submit personal or sensitive information.</li></ul></article>
+ </div></section><CTA/></>}
+
+export function Contact(){return <><PageHero eyebrow="CONTACT" title="Let's explore what language technology can make possible." intro="We welcome conversations with students, researchers, developers, language speakers and organisations interested in responsible African-language AI."/><ContactForm/><CTA title="Have a technical question?" text="Explore the documentation to understand the current prototype and API." button="Read documentation" to="/documentation"/></>}
+function ContactForm(){
+ const [form,setForm]=React.useState({name:'',email:'',message:''}); const [status,setStatus]=React.useState('')
+ async function submit(e){e.preventDefault();setStatus('Sending…');try{const r=await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000'}/api/contact/`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(form)});const d=await r.json();setStatus(d.message || d.error || 'Request complete.')}catch{setStatus('Could not reach the API. You can still contact the project by email after adding a public contact address.')} }
+ return <section className="contact-layout"><div><h2>Start a conversation</h2><p>Use this form to test the demo contact endpoint. It does not yet send an email or store messages.</p><p className="contact-email">Project contact: add your public email before deployment.</p></div><form className="contact-form" onSubmit={submit}><label>Your name<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label>Email address<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label><label>How can we collaborate?<textarea required rows="5" value={form.message} onChange={e=>setForm({...form,message:e.target.value})}/></label><button className="button">Submit message <ArrowUpRight size={16}/></button>{status && <p className="form-status">{status}</p>}</form></section>
+}
+import React from 'react'
