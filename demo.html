@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Live Demo – 3D AI Dancing Avatar</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{
+"three":"https://esm.sh/three@0.170.0",
+"three/addons/":"https://esm.sh/three@0.170.0/examples/jsm/",
+"@pixiv/three-vrm":"https://esm.sh/@pixiv/three-vrm@3?external=three"}}</script>
+<script src="https://unpkg.com/tone"></script>
+</head><body>
+<canvas id="c"></canvas>
+<header><a href="index.html" class="back">Home</a><h1>Neon Stage</h1><span id="status">Loading avatar…</span></header>
+<section id="dock">
+ <div class="row">
+  <button id="play" class="hot">Play beat</button>
+  <select id="genre"><option value="afro">Afrobeats Groove</option><option value="cyber">Cyberpunk Synth</option><option value="lofi">Chill Lo-Fi</option><option value="house">Club House</option></select>
+ </div>
+ <div class="row"><label>BPM <input id="bpm" type="range" min="80" max="150" value="104"><output id="bpmOut">104</output></label></div>
+ <div class="row">
+  <button id="audioBtn">Upload track</button>
+  <button id="vrmBtn">Load local .VRM / .GLB</button>
+ </div>
+ <div class="row">
+  <select id="routine"><option value="auto">Auto choreographer</option><option value="afro_groove">afro_groove</option><option value="arm_wave_flow">arm_wave_flow</option><option value="cyber_pop_lock">cyber_pop_lock</option><option value="hype_bounce">hype_bounce</option><option value="smooth_sway">smooth_sway</option><option value="spin_showcase">spin_showcase</option></select>
+  <label class="chk"><input id="director" type="checkbox" checked> Auto-Director Camera</label>
+ </div>
+ <details id="ai"><summary>AI Choreographer (BYOK)</summary>
+  <div class="row"><select id="prov"><option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option></select>
+  <input id="model" placeholder="Model"></div>
+  <input id="key" type="password" placeholder="Paste API key (stored in this browser only)" autocomplete="off">
+  <textarea id="lyrics" rows="3" placeholder="Paste lyrics or describe the vibe of the track"></textarea>
+  <button id="gen" class="hot">Generate choreography</button>
+ </details>
+</section>
+<input id="vrmFile" type="file" accept=".vrm,.glb,.gltf" hidden>
+<input id="audioFile" type="file" accept=".mp3,.wav,.ogg,audio/*" hidden>
+<audio id="player" loop playsinline></audio>
+<div id="start"><div><h2>Neon Stage demo</h2><p>Tap to start the show. Sound will play.</p><button id="go" class="hot">Start the show</button></div></div>
+<script type="module" src="app.js"></script>
+<script>document.getElementById('go').onclick=()=>{document.getElementById('start').remove();setTimeout(()=>document.getElementById('play').click(),150)}</script>
+</body></html>
