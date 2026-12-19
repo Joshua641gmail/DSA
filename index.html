@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b14">
+<title>AI Music &amp; Dancing Avatar Studio</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1>🎧 Dance Studio <span class="badge">v1</span></h1>
+    <div class="status" id="status">Tap Play to start</div>
+  </header>
+
+  <main class="stage">
+    <canvas id="stage" width="900" height="560"></canvas>
+    <div class="meters">
+      <div class="meter"><span>Bass</span><i id="mBass"></i></div>
+      <div class="meter"><span>Mid</span><i id="mMid"></i></div>
+      <div class="meter"><span>Treble</span><i id="mTreble"></i></div>
+    </div>
+  </main>
+
+  <section class="panel">
+    <div class="row">
+      <button id="playBtn" class="primary">▶ Play</button>
+      <label class="file-btn">⬆ Upload MP3/WAV
+        <input type="file" id="fileInput" accept="audio/*" hidden>
+      </label>
+      <button id="synthBtn">🎹 Use AI Synth</button>
+      <button id="shareBtn">🔗 Copy Share Link</button>
+    </div>
+
+    <div class="grid">
+      <label>Mood
+        <select id="mood">
+          <option value="lofi">Chill Lo-Fi</option>
+          <option value="cyber">Cyberpunk Bass</option>
+          <option value="pop">Upbeat Pop</option>
+        </select>
+      </label>
+      <label>Character
+        <select id="char">
+          <option value="cyber">Neon Cyber-Bot</option>
+          <option value="boombox">Retro Boombox Kid</option>
+          <option value="ink">Minimalist Ink Dancer</option>
+        </select>
+      </label>
+      <label>Dance Style
+        <select id="dance">
+          <option value="groove">Bounce &amp; Groove</option>
+          <option value="robot">Robot Pop</option>
+          <option value="jump">High-Energy Jump</option>
+        </select>
+      </label>
+      <label>BPM: <b id="bpmVal">100</b>
+        <input type="range" id="bpm" min="80" max="160" value="100">
+      </label>
+      <label>Dance Intensity: <b id="intVal">100</b>%
+        <input type="range" id="intensity" min="20" max="200" value="100">
+      </label>
+    </div>
+
+    <details class="drawer">
+      <summary>🤖 AI Music Prompt (optional, Hugging Face)</summary>
+      <p class="hint">Bring your own free Hugging Face token. It stays in your browser only and is never saved unless you tick the box.</p>
+      <input type="password" id="hfToken" placeholder="hf_xxx token" autocomplete="off">
+      <label class="inline"><input type="checkbox" id="hfRemember"> Remember token on this device</label>
+      <input type="text" id="hfPrompt" placeholder="e.g. dreamy synthwave with warm pads">
+      <button id="hfGen">Generate with MusicGen</button>
+      <div class="hint" id="hfMsg"></div>
+    </details>
+
+    <details class="drawer" open>
+      <summary>💾 Saved Presets</summary>
+      <div class="row">
+        <input type="text" id="presetName" placeholder="Preset name">
+        <button id="saveBtn">Save</button>
+      </div>
+      <ul id="presetList" class="presets"></ul>
+    </details>
+  </section>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
