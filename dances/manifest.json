@@ -1,0 +1,152 @@
+[
+  {
+    "id": "arms_hip_hop_dance",
+    "name": "Arms Hip Hop Dance",
+    "style": "hiphop",
+    "url": "./dances/Arms_Hip_Hop_Dance.vrma"
+  },
+  {
+    "id": "baseball_bunt",
+    "name": "Baseball Bunt",
+    "style": "party",
+    "url": "./dances/Baseball_Bunt.vrma"
+  },
+  {
+    "id": "baseball_strike",
+    "name": "Baseball Strike",
+    "style": "party",
+    "url": "./dances/Baseball_Strike.vrma"
+  },
+  {
+    "id": "bash",
+    "name": "Bash",
+    "style": "party",
+    "url": "./dances/Bash.vrma"
+  },
+  {
+    "id": "bboy_hip_hop_move",
+    "name": "Bboy Hip Hop Move",
+    "style": "breakdance",
+    "url": "./dances/Bboy_Hip_Hop_Move.vrma"
+  },
+  {
+    "id": "bboy_pose_to_idle",
+    "name": "Bboy Pose To Idle",
+    "style": "breakdance",
+    "url": "./dances/Bboy_Pose_To_Idle.vrma"
+  },
+  {
+    "id": "bboy_uprock",
+    "name": "Bboy Uprock",
+    "style": "breakdance",
+    "url": "./dances/Bboy_Uprock.vrma"
+  },
+  {
+    "id": "belly_dance",
+    "name": "Belly Dance",
+    "style": "groove",
+    "url": "./dances/Belly_Dance.vrma"
+  },
+  {
+    "id": "bellydancing",
+    "name": "Bellydancing",
+    "style": "groove",
+    "url": "./dances/Bellydancing.vrma"
+  },
+  {
+    "id": "booty_hip_hop_dance",
+    "name": "Booty Hip Hop Dance",
+    "style": "hiphop",
+    "url": "./dances/Booty_Hip_Hop_Dance.vrma"
+  },
+  {
+    "id": "breakdance_1990",
+    "name": "Breakdance 1990",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_1990.vrma"
+  },
+  {
+    "id": "breakdance_1990_2",
+    "name": "Breakdance 1990 2",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_1990_2.vrma"
+  },
+  {
+    "id": "breakdance_ending_1",
+    "name": "Breakdance Ending 1",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Ending_1.vrma"
+  },
+  {
+    "id": "breakdance_footwork_1",
+    "name": "Breakdance Footwork 1",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Footwork_1.vrma"
+  },
+  {
+    "id": "breakdance_freeze_var_1",
+    "name": "Breakdance Freeze Var 1",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Freeze_Var_1.vrma"
+  },
+  {
+    "id": "breakdance_freezes",
+    "name": "Breakdance Freezes",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Freezes.vrma"
+  },
+  {
+    "id": "breakdance_ready_2",
+    "name": "Breakdance Ready 2",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Ready_2.vrma"
+  },
+  {
+    "id": "breakdance_swipes",
+    "name": "Breakdance Swipes",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Swipes.vrma"
+  },
+  {
+    "id": "breakdance_uprock",
+    "name": "Breakdance Uprock",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Uprock.vrma"
+  },
+  {
+    "id": "breakdance_uprock_var_1",
+    "name": "Breakdance Uprock Var 1",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Uprock_Var_1.vrma"
+  },
+  {
+    "id": "breakdance_uprock_var_1_end",
+    "name": "Breakdance Uprock Var 1 End",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Uprock_Var_1_End.vrma"
+  },
+  {
+    "id": "breakdance_uprock_var_1_start",
+    "name": "Breakdance Uprock Var 1 Start",
+    "style": "breakdance",
+    "url": "./dances/Breakdance_Uprock_Var_1_Start.vrma"
+  },
+  {
+    "id": "brooklyn_uprock",
+    "name": "Brooklyn Uprock",
+    "style": "party",
+    "url": "./dances/Brooklyn_Uprock.vrma"
+  },
+  {
+    "id": "catwalk_idle_to_twist_l",
+    "name": "Catwalk Idle To Twist L",
+    "style": "party",
+    "url": "./dances/Catwalk_Idle_To_Twist_L.vrma"
+  },
+  {
+    "id": "catwalk_idle_twist_l",
+    "name": "Catwalk Idle Twist L",
+    "style": "party",
+    "url": "./dances/Catwalk_Idle_Twist_L.vrma"
+  }
+]
