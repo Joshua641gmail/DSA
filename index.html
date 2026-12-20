@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>3D AI Music &amp; Dance Battle Studio</title><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://esm.sh/three@0.170.0","three/addons/":"https://esm.sh/three@0.170.0/examples/jsm/","@pixiv/three-vrm":"https://esm.sh/@pixiv/three-vrm@3.3.2?deps=three@0.170.0","@pixiv/three-vrm-animation":"https://esm.sh/@pixiv/three-vrm-animation@3.3.2?deps=three@0.170.0"}}</script>
+<script src="https://unpkg.com/tone@15.0.4/build/Tone.js"></script></head><body>
+<canvas id="c"></canvas>
+<div id="top"><div id="scenes"><button data-s="club" class="on">Neon Club</button><button data-s="rooftop">Rooftop</button><button data-s="street">Street</button></div>
+<label><input type="checkbox" id="battle"> Battle</label><label><input type="checkbox" id="dir" checked> Auto-director</label><button id="toggle">Panel</button></div>
+<div id="hud"><b id="combo">Combo 0</b><span id="msg">Loading avatar…</span></div>
+<div id="vs" hidden><span>You <b id="ys">0</b></span><div id="hype"><i id="hy"></i></div><span>Rival <b id="rs">0</b></span><em id="turn"></em></div>
+<section id="dock">
+<div class="row"><button id="play" class="hot">Play beat</button><select id="genre"><option value="afro">Afrobeats Groove</option><option value="cyber">Cyberpunk Bass</option><option value="lofi">Chill Lo-Fi</option><option value="house">Club House</option></select></div>
+<label class="row">BPM <input id="bpm" type="range" min="80" max="150" value="104"><output id="bpmOut">104</output></label>
+<div id="rbar" title="Press the move key when the marker is in the glowing zone"><i id="zone"></i><i id="mk"></i></div>
+<div id="pads"></div>
+<div class="row"><button id="audBtn">Upload track</button><button id="fplay">Play / pause track</button></div><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Track position">
+<details><summary>Equip your 6 moves</summary><div id="deckSel"></div></details>
+<div class="row"><button id="vrmBtn">Load Custom .VRM Avatar</button><button id="vrmaBtn">Drop .VRMA Dance Files</button></div>
+<details><summary>AI Choreographer (BYOK)</summary>
+<div class="row"><select id="prov"><option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option></select><input id="model" placeholder="Model"></div>
+<input id="key" type="password" placeholder="API key (saved in this browser only)" autocomplete="off">
+<textarea id="lyrics" rows="2" placeholder="Song mood, BPM notes or lyrics"></textarea>
+<div class="row"><button id="gen" class="hot">Generate choreography</button><button id="clr">Clear</button></div></details>
+</section>
+<input id="audFile" type="file" accept=".mp3,.wav,.ogg,audio/*" hidden><audio id="aud" playsinline></audio><input id="vrmFile" type="file" accept=".vrm" hidden><input id="vrmaFile" type="file" accept=".vrma" multiple hidden>
+<div id="enter"><button id="enterBtn" class="hot">Tap to Enter Stage &amp; Unlock Audio</button></div>
+<script type="module" src="app.js"></script></body></html>
