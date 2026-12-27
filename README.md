@@ -1,12 +1,9 @@
-# Soma prototype
-A static website and study app. No build step.
+# Soma
+## Deploy
+1. Supabase: create a project. Copy the Project URL, anon/publishable key, and the **Session pooler** connection string.
+2. GitHub: upload everything in this folder (keep the sub folders).
+3. Render: New > Blueprint > pick the repo, then fill in the variables. AI ones can stay empty.
+4. Supabase > Authentication > URL Configuration: set Site URL to your Render address.
 
-## Put it online (GitHub Pages)
-1. Unzip on your device.
-2. On GitHub, create a new public repository.
-3. Choose "uploading an existing file", add all the unzipped files (not the zip) and commit.
-4. Settings > Pages > Source: "Deploy from a branch", branch `main`, folder `/ (root)`, Save.
-5. After a few minutes the link appears on that page.
-
-## Limits
-Demo only: data stays in one browser, no accounts, no real AI, the contact form sends nothing.
+## Run locally
+Set SUPABASE_URL, SUPABASE_ANON_KEY and DEBUG=1, then `bash build.sh && python manage.py runserver`.

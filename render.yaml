@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: soma
+    runtime: python
+    buildCommand: bash build.sh
+    startCommand: gunicorn server.wsgi
+    envVars:
+      - {key: SECRET_KEY, generateValue: true}
+      - {key: PYTHON_VERSION, value: 3.12.7}
+      - {key: DATABASE_URL, sync: false}
+      - {key: SUPABASE_URL, sync: false}
+      - {key: SUPABASE_ANON_KEY, sync: false}
+      - {key: SUPABASE_SERVICE_KEY, sync: false}
+      - {key: AI_WORKER_URL, sync: false}
+      - {key: AI_WORKER_KEY, sync: false}
