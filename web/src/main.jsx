@@ -78,6 +78,48 @@ function Group(){const [g,setG]=useState(),[err,setErr]=useState('')
   return <><h1>Class group</h1><p role="alert">{err}</p>{!g?<p>Loading…</p>:g.group?<div className="card"><h2>{g.group.name}</h2><p>Invite code: <b>{g.group.code}</b>. XP from the last 7 days.</p><ol>{g.board.map((r,i)=><li key={i}>{r.me?<b>{r.name} (you)</b>:r.name}: {r.xp} XP</li>)}</ol><button className="link" onClick={()=>run('DELETE')}>Leave group</button></div>
   :<><p>Members see your first name and weekly XP.</p>{[['code','Invite code','Join group'],['name','Group name','Create group']].map(([k,l,b])=><form className="card" key={k} onSubmit={e=>run('POST',values(e))}><label>{l}<input name={k} required/></label><button>{b}</button></form>)}</>}</>}
 
+
+function VoiceNotes({s}) {
+  const [course,setCourse]=useState(s.courses[0]?.id||'')
+  const [title,setTitle]=useState('Lecture notes')
+  const [text,setText]=useState('')
+  const [list,setList]=useState(()=>{try{return JSON.parse(localStorage.getItem('soma-voice-notes')||'[]')}catch{return []}})
+  const [listening,setListening]=useState(false),[message,setMessage]=useState('')
+  const [recognizer,setRecognizer]=useState(null)
+  function start(){
+    const Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+    if(!Speech){setMessage('Live speech typing is not supported in this browser. You can still type notes below.');return}
+    const r=new Speech();r.lang='en-US';r.continuous=true;r.interimResults=true
+    r.onresult=e=>{let final='',interim='';for(let i=e.resultIndex;i<e.results.length;i++){const part=e.results[i][0].transcript;e.results[i].isFinal?final+=part+' ':interim+=part}
+      if(final)setText(prev=>prev+final);if(interim)setMessage('Hearing: '+interim)}
+    r.onerror=e=>setMessage('Microphone: '+e.error+'. Check permission and try again.')
+    r.onend=()=>{setListening(false);setRecognizer(null)}
+    try{r.start();setRecognizer(r);setListening(true);setMessage('Listening… speak naturally.')}catch{setMessage('Could not start microphone. Try again.')}
+  }
+  function stop(){recognizer?.stop();setListening(false);setMessage('Recording paused. Your transcript remains editable.')}
+  function saveNote(){
+    if(!text.trim()){setMessage('Add or dictate some notes first.');return}
+    const c=s.courses.find(x=>String(x.id)===String(course))
+    const item={id:Date.now(),title:title.trim()||'Lecture notes',course:c?.name||'Personal notes',date:new Date().toLocaleDateString(),text}
+    const next=[item,...list];setList(next);localStorage.setItem('soma-voice-notes',JSON.stringify(next));setText('');setTitle('Lecture notes');setMessage('Saved on this device. Keep building your learning library!')
+  }
+  function downloadNote(n){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([`${n.title}\n${n.course} • ${n.date}\n\n${n.text}`],{type:'text/plain'}));a.download=(n.title||'soma-notes').replace(/[^a-z0-9-_]/gi,'_')+'.txt';a.click()}
+  return <section className="voice-page">
+    <div className="voice-hero"><div className="voice-orb">🎙️</div><div><p className="eyebrow">CAPTURE THE MOMENT</p><h1>Speak your notes into existence.</h1><p>Keep your eyes on the lecture. Soma helps turn your words into notes you can revisit.</p></div></div>
+    <div className="card voice-card"><div className="section-head"><div><p className="eyebrow">NEW LECTURE</p><h2>Lecture notebook</h2></div><span className={listening?'live-pill':'soft-pill'}>{listening?'● LIVE':'✦ READY'}</span></div>
+      <label>Course unit<select value={course} onChange={e=>setCourse(e.target.value)}>{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}{!s.courses.length&&<option value="">Personal notes</option>}</select></label>
+      <label>Lecture title<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Introduction to stacks"/></label>
+      <div className="mic-stage"><button className={listening?'mic-button recording':'mic-button'} onClick={listening?stop:start}>{listening?'■ Stop listening':'🎙 Start voice typing'}</button><p>{listening?'Soma is listening. Speak clearly and naturally.':'Tap to dictate. You can also type or edit below.'}</p></div>
+      <textarea className="transcript" value={text} onChange={e=>setText(e.target.value)} rows="9" placeholder="Your lecture transcript will appear here… or type your notes ✍️"/>
+      <div className="note-actions"><span>{text.trim()?text.trim().split(/\s+/).length:0} words</span><button onClick={saveNote}>Save notes ✨</button></div><p className="status-note" role="status">{message}</p>
+      <p className="privacy-hint">🔒 Voice typing uses your browser's speech service. Saved notes stay in this browser on this device.</p>
+    </div>
+    <div className="saved-notes"><div className="section-head"><div><p className="eyebrow">YOUR KNOWLEDGE BANK</p><h2>Saved lecture notes <span className="count">{list.length}</span></h2></div></div>
+    {!list.length?<div className="empty-state"><div>🌱</div><h3>Your first note starts here</h3><p>Capture one useful idea from your next lecture. Small notes become big understanding.</p></div>:list.map(n=><article className="saved-note card" key={n.id}><div><p className="eyebrow">{n.course} · {n.date}</p><h3>{n.title}</h3><p>{n.text.slice(0,180)}{n.text.length>180?'…':''}</p></div><div className="note-actions"><button className="secondary" onClick={()=>downloadNote(n)}>Export .txt</button><button className="ghost" onClick={()=>{const next=list.filter(x=>x.id!==n.id);setList(next);localStorage.setItem('soma-voice-notes',JSON.stringify(next))}}>Remove</button></div></article>)}
+    </div>
+  </section>
+}
+
 function App(){const [reset,setReset]=useState(false)
   const [user,setUser]=useState(),[s,setS]=useState(),[tab,setTab]=useState('Today'),[err,setErr]=useState(''),[busy,setBusy]=useState(false)
   useEffect(()=>{const {data}=sb.auth.onAuthStateChange((ev,x)=>(ev==='PASSWORD_RECOVERY'&&setReset(true),setUser(x?.user.id||null)));return()=>data.subscription.unsubscribe()},[])
@@ -87,7 +129,7 @@ function App(){const [reset,setReset]=useState(false)
   if(user===null)return <Auth/>
   if(reset&&user)return <NewPassword done={()=>setReset(false)}/>
   if(!s)return <main>{err?<><p>{err}</p><button onClick={load}>Try again</button></>:'Loading…'}</main>
-  const Page={Today,Courses,Focus,Review,Progress,Group,Settings}[tab]
-  return <><main>{err&&<p role="alert">{err}</p>}{!s.plan?<PlanForm save={save}/>:<Page s={s} save={save} go={setTab}/>}</main>
-  {s.plan&&<nav>{['Today','Courses','Focus','Review','Progress','Group','Settings'].map(t=><button key={t} aria-current={t===tab?'page':undefined} onClick={()=>setTab(t)}>{t}</button>)}</nav>}</>}
+  const Page={Today,Courses,Focus,Review,Progress,Group,Settings,'Voice Notes':VoiceNotes}[tab]
+  return <><main className="app-shell"><header className="app-top"><div className="brand-mark"><span className="brand-icon">🌱</span><div><strong>Soma</strong><small>MAKERERE STUDY COMPANION</small></div></div><div className="top-message"><span>Study a little. Grow a lot.</span><small>One small win at a time ✨</small></div><div className="student-chip"><span>🎓</span><b>{s.plan?.name||'Scholar'}</b><small>Makerere University</small></div></header>{err&&<p role="alert" className="error-banner">{err}</p>}{!s.plan?<div className="welcome-card"><p className="eyebrow">YOUR JOURNEY STARTS HERE</p><h1>Build a study habit that sticks.</h1><p>Set your daily cue and make the first two minutes count.</p><PlanForm save={save}/></div>:<><div className="welcome-strip"><div><p className="eyebrow">YOUR CAMPUS. YOUR GOALS. YOUR GROWTH.</p><h1>Hey {s.plan.name}, ready for a little progress?</h1><p>Future you will be glad you showed up today.</p></div><div className="welcome-art">📚<span>🌳</span></div></div><div className="quick-stats"><div><span>🔥</span><strong>{s.streak}</strong><small>day streak</small></div><div><span>⭐</span><strong>{s.xp}</strong><small>total XP</small></div><div><span>📘</span><strong>{s.courses.length}</strong><small>course units</small></div><div><span>⏱</span><strong>{s.today}</strong><small>minutes today</small></div></div><div className="page-content"><div className="page-kicker"><span className="kicker-dot"></span> YOUR STUDY SPACE <span className="kicker-campus">Makerere University</span></div>{tab==='Today'?<Today s={s} go={setTab}/>:<Page s={s} save={save} go={setTab}/>}</div></>}</main>
+  {s.plan&&<nav className="bottom-nav">{[['Today','🏠'],['Courses','📚'],['Voice Notes','🎙️'],['Focus','⏱️'],['Review','🧠'],['Progress','🌱'],['Group','👥'],['Settings','⚙️']].map(([t,ico])=><button key={t} aria-current={t===tab?'page':undefined} onClick={()=>setTab(t)}><span>{ico}</span><small>{t}</small></button>)}</nav>}</>}
 createRoot(document.getElementById('root')).render(<App/>)
