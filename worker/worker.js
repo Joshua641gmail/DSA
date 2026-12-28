@@ -4,7 +4,7 @@ export default { async fetch(req, env) {
   const b = await req.json()
   const ask = b.task === 'challenge'
     ? `Write one short, safe, creative weekly study challenge (under 60 words) for university group "${b.group}" about "${b.topic}". Members' colleges: ${b.colleges.join(', ')}. Connect their fields. Reply with the challenge only.`
-    : `Make up to 10 study flashcards from these notes. Reply only with JSON {"cards":[{"prompt":"","answer":""}]}.\n${b.notes}`
+    : `Make up to 10 study flashcards from these notes. Where a reference book is named, follow its standard treatment of the topics. Reply only with JSON {"cards":[{"prompt":"","answer":""}]}.\n${b.notes}`
   const out = (await env.AI.run(env.MODEL, {messages: [{role: 'user', content: ask}], max_tokens: 900})).response
   if (b.task === 'challenge') return Response.json({text: out})
   return new Response(String(out).match(/\{[\s\S]*\}/)?.[0] || '{}', {headers: {'Content-Type': 'application/json'}})

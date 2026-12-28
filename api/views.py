@@ -74,7 +74,9 @@ def courses(request, uid, today, b):
     name, notes = b["name"].strip()[:80], b["notes"].strip()[:20000]
     if not name or not notes or Course.objects.filter(user=uid).count() >= 20:
         raise ValueError
-    exam, cards = date.fromisoformat(b["exam"]), make_cards(notes)
+    exam = date.fromisoformat(b["exam"])
+    own = None if os.getenv("AI_WORKER_URL") else b.get("cards")
+    cards = [(str(p)[:500], str(a)[:200]) for p, a in own[:30]] if own else make_cards(notes)
     c = Course.objects.create(user=uid, name=name, exam=exam, notes=notes)
     Card.objects.bulk_create([Card(course=c, prompt=p, answer=a, due=today) for p, a in cards])
 
@@ -90,7 +92,7 @@ def session(request, uid, today, b):
 @api("POST")
 def review(request, uid, today, b):
     c = get_object_or_404(Card, pk=b["id"], course__user=uid, due__lte=today)
-    c.box = min(c.box + 1, 5) if b["good"] else 0
+    c.box = max(c.box, 1) if b["good"] == "ok" else min(c.box + 1, 5) if b["good"] else 0
     c.due = today + timedelta([1, 1, 3, 7, 14, 30][c.box])
     c.save()
     Activity.objects.create(user=uid, date=today, xp=10 if b["good"] else 3)

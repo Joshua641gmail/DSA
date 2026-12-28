@@ -1,0 +1,29 @@
+// Makerere BSc Computer Science (2021), from https://cs.mak.ac.ug/curriculum/ on 28 Dec 2026. * = elective or audited.
+export const TERMS={
+'Year 1, Semester 1':'CSK1101 Communication Skills;CSC1102 Structured & Object-Oriented Programming;CSC1104 Computer Organization & Architecture;CSC1105 Mathematics for Computer Science;CSC1109 Digital Innovation & Computational Thinking;CSC1100 Computer Literacy*',
+'Year 1, Semester 2':'CSC1200 Operating Systems;CSC1201 Probability & Statistics;CSC1202 Software Development Project;IST1204 Systems Analysis and Design;CSC1204 Data Structures and Algorithms',
+'Year 1, Recess':'CSC1303 CCNA*;CSC1304 Practical Skills Development',
+'Year 2, Semester 1':'CSC2105 Discrete Mathematics;BSE2106 Computer Networks;CSC2107 Database Management Systems;CSC2114 Artificial Intelligence;CSC2118 Embedded and Real-time Systems',
+'Year 2, Semester 2':'IST2203 Research Methodology;CSC2206 Introduction to Machine Learning;CSC2209 Cloud Computing;CSC2210 Automata, Complexity & Computability;CSC2207 Robotics*;CSC2208 Software Quality and Verification*;CSC2218 Software Construction*',
+'Year 2, Recess':'CSC2303 Field Attachment',
+'Year 3, Semester 1':'BAM2102 Entrepreneurship Principles;CSC3115 Advanced Programming;CSC3118 Computer Science Project I;CSC3119 User Interface Design;IST3110 Business Process Management*;CSC3114 Cryptology and Coding Theory*;CSC3117 Operations Research*;CSC3121 Computer Graphics*;IST3208 Modelling and Simulation*',
+'Year 3, Semester 2':'CSC3205 Compiler Design;CSC3207 Computer Security;CSC3211 Computer Science Project II;CSC3217 Emerging Trends in Computer Science;BSSE2206 Data Communications*;BSE3202 Distributed Systems Development*;BSE3205 Data Warehousing and Business Intelligence*'}
+// Module summaries, then one reference from the official reading list.
+const T={
+CSC1102:['Structured programming: program structure, branching, iteration|Data manipulation: functions, strings, pointers, arrays|Object-oriented concepts: classes, inheritance, interfaces, exceptions','Kernighan & Ritchie, The C Programming Language'],
+CSC1104:['Data representation: number systems, 2s complement, floating point|Digital circuits: logic gates, Karnaugh maps, flip flops, registers|Assembly level organisation: fetch-decode-execute, addressing modes|Microcomputer architecture: CPU, cache, memory, buses, RISC','Stallings, Computer Organization and Architecture'],
+CSC1105:['Limits and continuity|Progressions and sequences|Matrix algebra: inverses, determinants, eigenvectors|Vector spaces: span, linear independence, orthogonality|Vectors and planes','Beezer, A First Course in Linear Algebra'],
+CSC1109:['Computational thinking: logic, algorithms, Boolean logic|Problem solving: decomposition, abstraction, patterns|Software development with Python|Digital innovation: entrepreneurship, pitching','Beecher, Computational Thinking'],
+CSC1204:['Elementary data structures and abstract data types|Recursive structures: lists, stacks, queues, trees|Sorting: bubble, insertion, merge, heap, quick sort|Searching: hash tables, binary search trees, AVL trees|Graph traversals: BFS, DFS, shortest path|Algorithm analysis: Big-O, Omega, Theta|Design: dynamic, divide-and-conquer, greedy','Cormen et al., Introduction to Algorithms'],
+CSC1201:['Probability, conditional probability, Bayes theorem|Discrete distributions: binomial, geometric, Poisson|Continuous distributions: uniform, normal, gamma|Moments and Chebychev inequality|Bivariate random variables|Descriptive statistics|Inference and regression','Think Stats, 2nd edition'],
+CSC1200:['Processes, threads and dispatching|Locks and condition variables|CPU scheduling and deadlocks|Linking and storage management|Virtual memory and paging|File systems and virtual machines','Silberschatz et al., Operating System Concepts'],
+CSC2105:['Propositional and first order logic|Sets and functions|Relations and number theory|Methods of proof and induction|Counting and recursion|Graphs and trees','Rosen, Discrete Mathematics and Its Applications'],
+BSE2106:['Internet, delay, loss and protocol layers|Application layer: DNS, HTTP, SMTP|Transport layer: TCP, UDP, congestion control|Network layer: routing and forwarding|Link layer: Ethernet and WiFi|Network security','Kurose & Ross, Computer Networking'],
+CSC2107:['Database application life cycle|Conceptual, logical, physical modelling and normalisation|SQL and scripting|Relational algebra, indexing and hashing','Connolly & Begg, Database Systems'],
+CSC2114:['Intelligent agents|Uninformed search: DFS, BFS, uniform cost|A* and heuristics|Constraint satisfaction|Adversarial search: minimax, alpha-beta|Markov decision processes and reinforcement learning|Bayesian networks','Russell & Norvig, AI: A Modern Approach'],
+CSC2206:['Supervised, unsupervised learning and overfitting|Bayes theorem, Gaussians, maximum likelihood|Feature selection and evaluation|Regression, trees, SVM, KNN|Clustering: K-means, EM|Deep learning: perceptrons, CNN, RNN','Bishop, Pattern Recognition and Machine Learning'],
+CSC2210:['Finite automata and regular languages|Context free grammars|Push-down automata|Turing machines and undecidability|Complexity: P, NP, big O','Sipser, Introduction to the Theory of Computation']}
+export const units=t=>TERMS[t].split(';').map(x=>{const [code,...n]=x.replace('*','').split(' ');return {code,name:`${code} ${n.join(' ')}`,label:`${code} ${n.join(' ')}${x.endsWith('*')?' (elective/audited)':''}`}})
+export function studySet(u,exam,own){const t=T[u.code],mods=t?t[0].split('|'):[]
+  return {name:u.name.slice(0,80),exam,notes:own||(t?`${mods.join('.\n')}.\nReference: ${t[1]}`:`${u.name}: add your lecture notes.`),
+    cards:own?undefined:mods.map((m,i)=>[`${u.name}: what is covered in topic ${i+1} of ${mods.length}?`,m])}}

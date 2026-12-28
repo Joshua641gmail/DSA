@@ -2,6 +2,8 @@ import {useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createClient} from '@supabase/supabase-js'
 import './style.css'
+import {TERMS,units,studySet} from './curriculum'
+import {Menu as MenuIcon,Home,BookOpen,RotateCcw,Timer,Users,NotebookPen,BarChart3,User,Flame,Plus,Frown,Meh,Smile} from 'lucide-react'
 const sb=createClient(__URL__,__KEY__)
 const iso=(d=new Date())=>d.toLocaleDateString('en-CA')
 async function call(path,method='GET',body){
@@ -29,14 +31,26 @@ function Auth(){
     <button>{join?'Create account':'Sign in'}</button><p role="status">{msg}</p><button type="button" className="link" onClick={()=>setJoin(!join)}>{join?'I already have an account':'Create a new account'}</button>
     {!join&&<button type="button" className="link" onClick={async e=>{const email=e.target.form.email.value;if(!email)return setMsg('Enter your email first.');const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});setMsg(error?error.message:'Check your email for a reset link.')}}>Forgot password?</button>}</form><Privacy/></main>
 }
-const STEPS=[['name','What should we call you?'],['level','Where are you studying?',['University','School','Other']],['place','Which institution?'],['field','What are you studying?'],['mins','Pick a daily goal',[[2,'Gentle: 2 minutes'],[10,'Regular: 10 minutes'],[25,'Serious: 25 minutes'],[45,'Intense: 45 minutes']]],['cue','Finish this: “After I…, I will study.”'],['interests','What else interests you?']]
-function Onboarding({save,go}){const [i,setI]=useState(0),[a,setA]=useState({})
-  const [key,title,opts]=STEPS[i]
-  async function next(v){const all={...a,[key]:v};setA(all)
-    if(i<STEPS.length-1)return setI(i+1)
-    if(await save('plan','POST',{...all,college:[all.place,all.field,all.level].filter(Boolean).join(', ')}))go('Courses')}
-  return <div className="flow"><progress max={STEPS.length} value={i+1}/>{i>0&&<button className="link" onClick={()=>setI(i-1)}>← Back</button>}<h1>{title}</h1>
-  {opts?opts.map(o=>{const [v,l]=Array.isArray(o)?o:[o,o];return <button className="choice" key={v} onClick={()=>next(v)}>{l}</button>}):<form key={key} onSubmit={e=>next(values(e).v)}><input name="v" aria-label={title} defaultValue={a[key]} required={key!=='interests'} autoFocus/><button className="choice go">{i<STEPS.length-1?'Continue':'Create my first study set'}</button></form>}</div>}
+function Buddy({say}){return <div className="buddy"><svg viewBox="0 0 64 64" width="76" aria-hidden="true"><path d="M32 3C38 18 55 22 55 40a23 21 0 0 1-46 0C9 28 18 24 20 15c5 3 7 7 7 11C33 21 34 12 32 3Z" fill="#ffc043"/><circle cx="24" cy="40" r="3.5" fill="#160f29"/><circle cx="40" cy="40" r="3.5" fill="#160f29"/><path d="M25 49q7 6 14 0" stroke="#160f29" strokeWidth="3" fill="none" strokeLinecap="round"/></svg><p>{say}</p></div>}
+function UnitPicker({term,setTerm}){return <label>Year and semester<select value={term} onChange={e=>setTerm(e.target.value)}>{Object.keys(TERMS).map(t=><option key={t}>{t}</option>)}</select></label>}
+function Onboarding({save,go}){const [i,setI]=useState(0),[a,setA]=useState({mins:10}),[term,setTerm]=useState('Year 1, Semester 1'),[pick,setPick]=useState([]),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false)
+  const set=k=>e=>setA({...a,[k]:e.target.value})
+  const say=['Hi, I’m Ember! What should I call you?','Let’s find your programme.','Pick the course units you’re taking.','When do your exams start?','Last step: tie studying to something you already do.'][i]
+  async function next(e){e.preventDefault()
+    if(i===2&&!pick.length)return setMsg('Choose at least one course unit.')
+    setMsg('');if(i<4)return setI(i+1)
+    setBusy(true)
+    try{const have=(await call('state')).courses.map(c=>c.name)
+      for(const u of units(term).filter(u=>pick.includes(u.code)&&!have.includes(u.name)))await call('courses','POST',studySet(u,a.exam))
+      if(await save('plan','POST',{name:a.name,cue:a.cue,mins:a.mins,college:'CoCIS, Computer Science, Makerere'}))go('Today')}
+    catch(x){setMsg(x.message)}setBusy(false)}
+  return <form className="flow" onSubmit={next}><progress max="5" value={i+1}/><Buddy say={say}/>
+  {i===0&&<label>First name<input value={a.name||''} onChange={set('name')} required/></label>}
+  {i===1&&[['University','Makerere University'],['College','College of Computing and Information Sciences (CoCIS)'],['Programme','BSc Computer Science']].map(([l,v])=><label key={l}>{l}<select><option>{v}</option></select></label>)}
+  {i===2&&<><UnitPicker term={term} setTerm={t=>{setTerm(t);setPick([])}}/>{units(term).map(u=><label className="pick" key={u.code}><input type="checkbox" checked={pick.includes(u.code)} onChange={e=>setPick(e.target.checked?[...pick,u.code]:pick.filter(c=>c!==u.code))}/> {u.label}</label>)}</>}
+  {i===3&&<label>Exam date<input type="date" min={iso()} value={a.exam||''} onChange={set('exam')} required/></label>}
+  {i===4&&<><label>After I…<input value={a.cue||''} onChange={set('cue')} placeholder="finish supper" required/></label><label>I will study for<select value={a.mins} onChange={set('mins')}>{[2,10,25,45].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label></>}
+  <p role="alert">{msg}</p><button className="choice go" disabled={busy}>{busy?'Setting up…':'Continue'}</button>{i>0&&<button type="button" className="link" onClick={()=>setI(i-1)}>Back</button>}</form>}
 function PlanForm({plan,save}){return <form className="card" onSubmit={e=>save('plan','POST',values(e))}>
   <h2>Your habit plan</h2>
   <label>First name<input name="name" defaultValue={plan?.name} required/></label>
@@ -48,15 +62,17 @@ function PlanForm({plan,save}){return <form className="card" onSubmit={e=>save('
   <button>Save plan</button></form>}
 function Chain({days}){return <div className="chain" role="img" aria-label="Study days in the last 28 days">{[...Array(28)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-27+i);const k=iso(d);return <i key={k} title={k} className={k in days?'on':''}/>})}</div>}
 
-function Today({s,go}){const goal=s.plan.mins,pct=Math.min(100,Math.round(s.today/goal*100))
-  return <><h1>Hi, {s.plan.name} 👋</h1><div className="stats"><span>🔥 {s.streak} day streak</span><span>⭐ {s.xp} XP</span></div>
-  <section className="card"><h2>{pct>=100?'Daily goal reached':`Today’s goal: ${s.today} of ${goal} min`}</h2><progress max="100" value={pct}/>{pct>=100&&s.plan.reward&&<p>Enjoy your reward: {s.plan.reward}.</p>}<Chain days={s.days}/></section>
-  <h2>To do today</h2>{[[`Study for ${goal} minutes`,`After ${s.plan.cue}`,'Focus','⏱️'],[s.due.length?`Review ${s.due.length} flashcards`:'No cards due',s.due.length?'Spaced repetition':'Come back tomorrow','Review','🃏'],[s.courses.length?'Your study sets':'Create your first study set',`${s.courses.length} sets`,'Courses','📚']].map(([t,d,to,ic])=><button className="row" key={to} onClick={()=>go(to)}><i>{ic}</i><span><b>{t}</b><small>{d}</small></span>›</button>)}</>}
+function Today({s,go}){const [tab,setTab]=useState('tasks'),goal=s.plan.mins
+  const tasks=[[s.due.length?`Review ${s.due.length} flashcards`:'Flashcards are up to date',RotateCcw,'Review','mint',!s.due.length],[`Study for ${goal} minutes`,Timer,'Focus','violet',s.today>=goal],['Check your study sets',BookOpen,'Courses','coral',false]]
+  return <><span className="streak"><Flame size={18}/>{s.streak}</span><h1>Good day, {s.plan.name}!</h1><div className="tabs">{[['tasks','Daily tasks'],['exams',`Exams (${s.courses.length})`]].map(([k,l])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}</div>
+  {tab==='tasks'?<><p className="pill">{tasks.filter(t=>t[4]).length} of 3 completed</p>{tasks.map(([t,Icon,to,c,done])=><div className="card task" key={to}><i className={c}><Icon size={20}/></i><b>{done?<s>{t}</s>:t}</b><button onClick={()=>go(to)}>{done?'Open':'Start'}</button></div>)}<div className="card"><p>{s.today} of {goal} minutes. After {s.plan.cue}.</p><progress max={goal} value={s.today}/><Chain days={s.days}/></div></>
+  :s.courses.map(c=><div className="card" key={c.id}><b>{c.name}</b><p>{Math.max(0,Math.ceil((new Date(c.exam+'T00:00')-new Date())/864e5))} days to go</p><progress max={c.total||1} value={c.strong}/></div>)}</>}
 
-function Courses({s,save,go}){const [add,setAdd]=useState(!s.courses.length)
-  return <><h1>Library</h1><div className="stats"><button className="soft">Study sets</button><button className="link" onClick={()=>go('Notes')}>Notes ({s.notes.length})</button></div>
-  <div className="sets">{s.courses.map((c,i)=>{const n=Math.ceil((new Date(c.exam+'T00:00')-new Date())/864e5);return <div className="card set" style={{borderTopColor:`hsl(${i*67+250} 65% 58%)`}} key={c.id}><h2>{c.name}</h2><p>{c.total} flashcards. {n>=0?`Exam in ${n} days.`:'Exam passed.'}{n>0&&c.total>c.strong&&` Practise ${Math.ceil((c.total-c.strong)/n)} a day.`}</p><progress max={c.total||1} value={c.strong}/><button onClick={()=>go('Review')}>Study</button><button className="link" onClick={()=>confirm(`Delete ${c.name}?`)&&save('courses/'+c.id,'DELETE')}>Delete</button></div>})}</div>
-  {add?<form className="card" onSubmit={async e=>{const f=e.target;if(await save('courses','POST',values(e))){f.reset();setAdd(false)}}}><h2>New study set</h2><label>Course name<input name="name" required/></label><label>Exam date<input name="exam" type="date" required/></label><label>Notes, turned into flashcards<textarea name="notes" rows="6" required/></label><button>Create set</button></form>:<button className="choice go" onClick={()=>setAdd(true)}>+ New study set</button>}</>}
+function Courses({s,save,go}){const [add,setAdd]=useState(!s.courses.length),[term,setTerm]=useState('Year 1, Semester 1')
+  async function create(e){const f=e.target,v=values(e);const u=units(term).find(u=>u.code===v.unit);if(await save('courses','POST',studySet(u,v.exam,v.own.trim()))){f.reset();setAdd(false)}}
+  return <><h1>Library</h1><button className="soft" onClick={()=>go('Notes')}>Notes ({s.notes.length})</button>
+  <div className="sets">{s.courses.map((c,i)=><div className="card set" style={{borderTopColor:['#8b5cf6','#ff6b6b','#2dd4a7','#ffc043'][i%4]}} key={c.id}><h2>{c.name}</h2><p>{c.total} cards, {c.strong} strong</p><progress max={c.total||1} value={c.strong}/><details><summary>Topics and reference</summary><p className="notes">{c.notes}</p></details><button onClick={()=>go('Review')}>Study</button><button className="link" onClick={()=>confirm(`Delete ${c.name}?`)&&save('courses/'+c.id,'DELETE')}>Delete</button></div>)}</div>
+  {add?<form className="card" onSubmit={create}><h2>Add a course unit</h2><UnitPicker term={term} setTerm={setTerm}/><label>Course unit<select name="unit">{units(term).map(u=><option key={u.code} value={u.code}>{u.label}</option>)}</select></label><label>Exam date<input name="exam" type="date" min={iso()} required/></label><label>Your own notes (optional)<textarea name="own" rows="4"/></label><button>Add</button></form>:<button className="choice go" onClick={()=>setAdd(true)}><Plus size={18}/> Add course unit</button>}</>}
 
 function Focus({s,save}){const [start,setStart]=useState(null),[sec,setSec]=useState(0),[id,setId]=useState(s.courses[0]?.id)
   useEffect(()=>{if(!start)return;const t=setInterval(()=>setSec(Math.floor((Date.now()-start)/1000)),500);return()=>clearInterval(t)},[start])
@@ -68,7 +84,8 @@ function Focus({s,save}){const [start,setStart]=useState(null),[sec,setSec]=useS
 
 function Review({s,save}){const [show,setShow]=useState(false),c=s.due[0]
   const rate=async good=>{if(await save('review','POST',{id:c.id,good}))setShow(false)}
-  return <><h1>Review</h1>{!c?<div className="card">All caught up. Come back tomorrow for your next cards.</div>:<div className="card center"><p className="prompt">{c.prompt}</p>{show?<><h2>{c.answer}</h2><button onClick={()=>rate(true)}>I remembered</button><button className="alt" onClick={()=>rate(false)}>Not yet</button></>:<button onClick={()=>setShow(true)}>Show answer</button>}</div>}</>}
+  return <><h1>Flashcards</h1>{!c?<Buddy say="All caught up. See you tomorrow!"/>:<><p className="pill">{s.due.length} to go</p><button className={'flip'+(show?' back':'')} onClick={()=>setShow(!show)}><span>{show?c.answer:c.prompt}</span><small>Tap to flip</small></button>
+  {show&&<div className="rate">{[[false,'Bad',Frown,'coral'],['ok','Ok',Meh,'gold'],[true,'Good',Smile,'mint']].map(([v,l,Icon,k])=><button key={l} className={k} onClick={()=>rate(v)}><Icon/>{l}</button>)}</div>}</>}</>}
 
 function Progress({s}){const level=Math.floor(Math.sqrt(s.xp/50))+1,total=Object.values(s.days).reduce((a,b)=>a+b,0)
   return <><h1>Progress</h1><div className="card"><h2>Level {level}</h2><progress max={50*(2*level-1)} value={s.xp-50*(level-1)**2}/><p>{s.xp} XP. {total} minutes studied. {s.streak}-day chain.</p><Chain days={s.days}/></div>
@@ -107,6 +124,11 @@ function Notes({s,save}){const [text,setText]=useState('')
   return <><h1>Notes</h1><form className="card" onSubmit={async e=>{const f=e.target;if(await save('notes','POST',values(e))){f.reset();setText('')}}}><label>Title<input name="title" required/></label><label>Note<textarea name="text" rows="6" value={text} onChange={e=>setText(e.target.value)} required/></label>{Speech&&<button type="button" className="soft" onClick={speak}>🎙️ Dictate</button>}<button>Save note</button></form>
   {s.notes.map(n=><div className="card" key={n.id}><h2>{n.title}</h2><p className="notes">{n.text}</p><button className="link" onClick={()=>confirm('Delete this note?')&&save('notes','DELETE',{id:n.id})}>Delete</button></div>)}</>}
 
+function Menu({tab,setTab}){const [open,setOpen]=useState(false)
+  return <><button className="burger" aria-label="Menu" onClick={()=>setOpen(true)}><MenuIcon/></button>{open&&<div className="shade" onClick={()=>setOpen(false)}><nav className="drawer">{[['Today','Home',Home],['Courses','Library',BookOpen],['Review','Flashcards',RotateCcw],['Focus','Focus timer',Timer],['Groups','Groups',Users],['Notes','Notes',NotebookPen],['Progress','Progress',BarChart3],['Settings','Profile',User]].map(([t,l,Icon])=><button key={t} className={t===tab?'on':''} onClick={()=>setTab(t)}><Icon size={20}/>{l}</button>)}</nav></div>}</>}
+const TIPS={Courses:'Your course units live here.',Review:'Flip the card, then tell me honestly how it went.',Focus:'Start small. Two minutes counts.',Groups:'Join classmates and take on a challenge.',Progress:'Every study day adds to your chain.'}
+function Guide({tab}){const [,redraw]=useState(0);let seen;try{seen=localStorage.getItem('tip'+tab)}catch{}
+  return TIPS[tab]&&!seen?<div onClick={()=>{try{localStorage.setItem('tip'+tab,1)}catch{}redraw(n=>n+1)}}><Buddy say={TIPS[tab]+' (Tap to close.)'}/></div>:null}
 function App(){const [reset,setReset]=useState(false)
   const [user,setUser]=useState(),[s,setS]=useState(),[tab,setTab]=useState('Today'),[err,setErr]=useState(''),[busy,setBusy]=useState(false)
   useEffect(()=>{const {data}=sb.auth.onAuthStateChange((ev,x)=>(ev==='PASSWORD_RECOVERY'&&setReset(true),setUser(x?.user.id||null)));return()=>data.subscription.unsubscribe()},[])
@@ -117,6 +139,6 @@ function App(){const [reset,setReset]=useState(false)
   if(reset&&user)return <NewPassword done={()=>setReset(false)}/>
   if(!s)return <main>{err?<><p>{err}</p><button onClick={load}>Try again</button></>:'Loading…'}</main>
   const Page={Today,Courses,Focus,Review,Progress,Notes,Groups,Settings}[tab]
-  return <><main>{err&&<p role="alert">{err}</p>}{!s.plan?<Onboarding save={save} go={setTab}/>:<Page s={s} save={save} go={setTab}/>}</main>
-  {s.plan&&<nav className="bottomnav">{[['Today','🏠','Home'],['Courses','📚','Library'],['Focus','➕','Study'],['Groups','👥','Groups'],['Progress','📊','Stats'],['Settings','👤','Profile']].map(([t,ic,l])=><button className={t===tab?'selected':''} key={t} aria-current={t===tab?'page':undefined} onClick={()=>setTab(t)}><span>{ic}</span><small>{l}</small></button>)}</nav>}</>}
+  return <><main>{err&&<p role="alert">{err}</p>}{!s.plan?<Onboarding save={save} go={setTab}/>:<><Guide key={tab} tab={tab}/><Page s={s} save={save} go={setTab}/></>}</main>
+  {s.plan&&<Menu tab={tab} setTab={setTab}/>}</>}
 createRoot(document.getElementById('root')).render(<App/>)
