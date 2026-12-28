@@ -1,11 +1,11 @@
 import json, os, secrets, time, urllib.request
 from datetime import date, timedelta
 from functools import lru_cache, wraps
-from django.db.models import Sum
+from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
-from .ai import make_cards
-from .models import Activity, Card, Course, Group, Member, Plan
+from .ai import make_cards, suggest
+from .models import Activity, Card, Block, Course, Group, Membership, Note, Plan, Post, Report
 
 hits = {}
 
@@ -58,16 +58,16 @@ def state(request, uid, today, body):
     days = {}
     for a in log:
         days[a.date] = days.get(a.date, 0) + a.mins
-    plan = Plan.objects.filter(user=uid).values("name", "cue", "mins", "reward").first()
+    plan = Plan.objects.filter(user=uid).values("name", "cue", "mins", "reward", "college", "interests").first()
     due = Card.objects.filter(course__user=uid, due__lte=today).order_by("due")
     courses = [{"id": c.id, "name": c.name, "exam": c.exam, "notes": c.notes, "total": c.cards.count(), "strong": c.cards.filter(box__gte=3).count()} for c in Course.objects.filter(user=uid).order_by("exam")]
-    return JsonResponse({"plan": plan, "courses": courses, "due": list(due.values("id", "prompt", "answer")[:15]),
+    return JsonResponse({"notes": list(Note.objects.filter(user=uid).order_by("-id").values("id", "title", "text")), "plan": plan, "courses": courses, "due": list(due.values("id", "prompt", "answer")[:15]),
         "streak": streak(set(days), today), "today": days.get(today, 0), "xp": log.aggregate(x=Sum("xp"))["x"] or 0,
         "days": {d.isoformat(): m for d, m in days.items()}})
 
 @api("POST")
 def plan(request, uid, today, b):
-    Plan.objects.update_or_create(user=uid, defaults={"name": b["name"][:40], "cue": b["cue"][:80], "mins": min(max(int(b["mins"]), 2), 90), "reward": b.get("reward", "")[:80]})
+    Plan.objects.update_or_create(user=uid, defaults={"name": b["name"][:40], "cue": b["cue"][:80], "mins": min(max(int(b["mins"]), 2), 90), "reward": b.get("reward", "")[:80], "college": b.get("college", "")[:80], "interests": b.get("interests", "")[:120]})
 
 @api("POST")
 def courses(request, uid, today, b):
@@ -95,34 +95,96 @@ def review(request, uid, today, b):
     c.save()
     Activity.objects.create(user=uid, date=today, xp=10 if b["good"] else 3)
 
-@api("GET POST DELETE")
-def group(request, uid, today, b):
-    """Joining is the opt-in: members see each other's first name and weekly XP."""
-    if request.method == "DELETE":
-        Member.objects.filter(user=uid).delete()
-        return
+def leave(m):
+    g = m.group
+    m.delete()
+    nxt = g.members.order_by("id").first()
+    if not nxt:
+        g.delete()
+    elif g.owner == m.user:
+        g.owner = nxt.user
+        g.save()
+
+def people(ids):
+    return {p.user: p for p in Plan.objects.filter(user__in=ids)}
+
+@api("GET POST")
+def groups(request, uid, today, b):
     if request.method == "POST":
-        if not Plan.objects.filter(user=uid).exists():
+        if not Plan.objects.filter(user=uid).exists() or Membership.objects.filter(user=uid).count() >= 10:
             raise ValueError
-        if b.get("code"):
-            g = Group.objects.filter(code=b["code"].strip().upper()).first()
-            if not g:
-                return JsonResponse({"error": "No group has that code."}, status=404)
+        if b.get("name"):
+            g = Group.objects.create(name=b["name"].strip()[:40], topic=b.get("topic", "")[:60], public=b.get("public") == "on", board=b.get("board") == "on", owner=uid, code=secrets.token_hex(4).upper())
         else:
-            g = Group.objects.create(name=b["name"].strip()[:40], code=secrets.token_hex(4).upper())
-        Member.objects.update_or_create(user=uid, defaults={"group": g})
+            q = {"code": b["code"].strip().upper()} if b.get("code") else {"pk": b["id"], "public": True}
+            g = Group.objects.filter(**q).first()
+            if not g:
+                return JsonResponse({"error": "Group not found."}, status=404)
+        Membership.objects.get_or_create(group=g, user=uid)
         return
-    me = Member.objects.filter(user=uid).select_related("group").first()
-    if not me:
-        return JsonResponse({"group": None})
-    ids = list(Member.objects.filter(group=me.group).values_list("user", flat=True))
-    names = dict(Plan.objects.filter(user__in=ids).values_list("user", "name"))
+    mine_ids = list(Membership.objects.filter(user=uid).values_list("group", flat=True))
+    me = Plan.objects.filter(user=uid).first()
+    words = set((me.interests if me else "").lower().replace(",", " ").split())
+    for c in Course.objects.filter(user=uid):
+        words |= set(c.name.lower().split())
+    found = sorted(Group.objects.filter(public=True).exclude(pk__in=mine_ids)[:200], key=lambda g: -len(words & set(f"{g.name} {g.topic}".lower().split())))
+    row = lambda g: {"id": g.id, "name": g.name, "topic": g.topic}
+    return JsonResponse({"mine": [row(g) for g in Group.objects.filter(pk__in=mine_ids)], "discover": [row(g) for g in found[:12]]})
+
+@api("GET POST")
+def group(request, uid, today, b, pk):
+    mem = get_object_or_404(Membership, group=pk, user=uid)
+    g = mem.group
+    if request.method == "POST":
+        do = b["do"]
+        if do == "leave":
+            leave(mem)
+        elif do == "post" and b["text"].strip():
+            Post.objects.create(group=g, user=uid, text=b["text"].strip()[:600])
+        elif do == "idea":
+            colleges = sorted({p.college for p in people(g.members.values("user")).values() if p.college})
+            if g.owner != uid and g.challenge:
+                return JsonResponse({"error": "Only the group creator can change the challenge."}, status=403)
+            g.challenge = suggest(g.name, g.topic, colleges)[:400]
+            g.save()
+        elif do in ("report", "block", "delete"):
+            post = get_object_or_404(Post, pk=b["post"], group=g)
+            if do == "report":
+                Report.objects.get_or_create(post=post, user=uid)
+            elif do == "block" and post.user != uid:
+                Block.objects.get_or_create(user=uid, blocked=post.user)
+            elif do == "delete" and uid in (g.owner, post.user):
+                post.delete()
+        elif do == "remove" and g.owner == uid:
+            other = get_object_or_404(Membership, pk=b["member"], group=g)
+            if other.user != uid:
+                leave(other)
+        else:
+            raise ValueError
+        return
+    members = list(g.members.all())
+    ids = [m.user for m in members]
+    who = people(ids)
     xp = dict(Activity.objects.filter(user__in=ids, date__gt=today - timedelta(7)).values("user").annotate(x=Sum("xp")).values_list("user", "x"))
-    board = sorted(({"name": names.get(i, "Student"), "xp": xp.get(i, 0), "me": i == uid} for i in ids), key=lambda r: -r["xp"])
-    return JsonResponse({"group": {"name": me.group.name, "code": me.group.code}, "board": board})
+    name = lambda u: who[u].name if u in who else "Student"
+    hidden = set(Block.objects.filter(user=uid).values_list("blocked", flat=True))
+    posts = Post.objects.filter(group=g).exclude(user__in=hidden).annotate(n=Count("report")).filter(n__lt=3).order_by("-at")[:40]
+    return JsonResponse({"name": g.name, "topic": g.topic, "code": g.code, "challenge": g.challenge, "owner": g.owner == uid, "board": g.board,
+        "total": sum(xp.values()),
+        "members": sorted(({"id": m.id, "name": name(m.user), "college": getattr(who.get(m.user), "college", ""), "interests": getattr(who.get(m.user), "interests", ""), "xp": xp.get(m.user, 0) if g.board else None, "me": m.user == uid} for m in members), key=lambda r: -(r["xp"] or 0)),
+        "posts": [{"id": p.id, "name": name(p.user), "text": p.text, "me": p.user == uid} for p in posts]})
+
+@api("POST DELETE")
+def notes(request, uid, today, b):
+    if request.method == "DELETE":
+        Note.objects.filter(user=uid, pk=b["id"]).delete()
+        return
+    if not b["title"].strip() or not b["text"].strip() or Note.objects.filter(user=uid).count() >= 200:
+        raise ValueError
+    Note.objects.create(user=uid, title=b["title"].strip()[:80], text=b["text"][:20000])
 
 def mine(uid):
-    return [Plan.objects.filter(user=uid), Course.objects.filter(user=uid), Activity.objects.filter(user=uid), Member.objects.filter(user=uid)]
+    return [Plan.objects.filter(user=uid), Course.objects.filter(user=uid), Activity.objects.filter(user=uid), Note.objects.filter(user=uid), Post.objects.filter(user=uid), Report.objects.filter(user=uid), Block.objects.filter(user=uid), Membership.objects.filter(user=uid)]
 
 @api("GET")
 def export(request, uid, today, b):
@@ -143,5 +205,7 @@ def account(request, uid, today, b):
         urllib.request.urlopen(req, timeout=10).close()
     except OSError:
         return JsonResponse({"error": "Could not delete the account. Try again."}, status=502)
+    for m in Membership.objects.filter(user=uid):
+        leave(m)
     for q in mine(uid):
         q.delete()
