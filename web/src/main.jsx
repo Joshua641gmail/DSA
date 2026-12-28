@@ -19,15 +19,24 @@ function NewPassword({done}){const [msg,setMsg]=useState('')
   return <main><form className="card" onSubmit={async e=>{const {error}=await sb.auth.updateUser(values(e));error?setMsg(error.message):done()}}><h1>Choose a new password</h1><label>New password<input name="password" type="password" minLength="8" required/></label><button>Save password</button><p role="status">{msg}</p></form></main>}
 
 function Auth(){
-  const [join,setJoin]=useState(true),[msg,setMsg]=useState('')
+  const [join,setJoin]=useState(true),[msg,setMsg]=useState(''),[start,setStart]=useState(false)
+  if(!start)return <main className="flow center"><div className="logo">📚</div><h1>Study a little. Remember a lot.</h1><p>Study sets, flashcards, a daily streak and study groups. All free.</p><button className="choice go" onClick={()=>setStart(true)}>Sign up for free</button><button className="choice" onClick={()=>{setJoin(false);setStart(true)}}>I have an account</button></main>
   async function go(e){const v=values(e)
     const {data,error}=await sb.auth[join?'signUp':'signInWithPassword'](v)
     setMsg(error?error.message:join&&!data.session?'Check your email to confirm your account.':'')}
-  return <main className="auth"><h1>Small study sessions. Big exam days.</h1><p>Start with two minutes, recall what you read, and build a chain you won’t want to break.</p>
+  return <main className="auth"><button className="link" onClick={()=>setStart(false)}>← Back</button><h1>{join?'Create your free account':'Welcome back'}</h1>
     <form className="card" onSubmit={go}><label>Email<input name="email" type="email" required/></label><label>Password<input name="password" type="password" minLength="8" required/></label>
     <button>{join?'Create account':'Sign in'}</button><p role="status">{msg}</p><button type="button" className="link" onClick={()=>setJoin(!join)}>{join?'I already have an account':'Create a new account'}</button>
     {!join&&<button type="button" className="link" onClick={async e=>{const email=e.target.form.email.value;if(!email)return setMsg('Enter your email first.');const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin});setMsg(error?error.message:'Check your email for a reset link.')}}>Forgot password?</button>}</form><Privacy/></main>
 }
+const STEPS=[['name','What should we call you?'],['level','Where are you studying?',['University','School','Other']],['place','Which institution?'],['field','What are you studying?'],['mins','Pick a daily goal',[[2,'Gentle: 2 minutes'],[10,'Regular: 10 minutes'],[25,'Serious: 25 minutes'],[45,'Intense: 45 minutes']]],['cue','Finish this: “After I…, I will study.”'],['interests','What else interests you?']]
+function Onboarding({save,go}){const [i,setI]=useState(0),[a,setA]=useState({})
+  const [key,title,opts]=STEPS[i]
+  async function next(v){const all={...a,[key]:v};setA(all)
+    if(i<STEPS.length-1)return setI(i+1)
+    if(await save('plan','POST',{...all,college:[all.place,all.field,all.level].filter(Boolean).join(', ')}))go('Courses')}
+  return <div className="flow"><progress max={STEPS.length} value={i+1}/>{i>0&&<button className="link" onClick={()=>setI(i-1)}>← Back</button>}<h1>{title}</h1>
+  {opts?opts.map(o=>{const [v,l]=Array.isArray(o)?o:[o,o];return <button className="choice" key={v} onClick={()=>next(v)}>{l}</button>}):<form key={key} onSubmit={e=>next(values(e).v)}><input name="v" aria-label={title} defaultValue={a[key]} required={key!=='interests'} autoFocus/><button className="choice go">{i<STEPS.length-1?'Continue':'Create my first study set'}</button></form>}</div>}
 function PlanForm({plan,save}){return <form className="card" onSubmit={e=>save('plan','POST',values(e))}>
   <h2>Your habit plan</h2>
   <label>First name<input name="name" defaultValue={plan?.name} required/></label>
@@ -39,14 +48,15 @@ function PlanForm({plan,save}){return <form className="card" onSubmit={e=>save('
   <button>Save plan</button></form>}
 function Chain({days}){return <div className="chain" role="img" aria-label="Study days in the last 28 days">{[...Array(28)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-27+i);const k=iso(d);return <i key={k} title={k} className={k in days?'on':''}/>})}</div>}
 
-function Today({s,go}){const goal=s.plan.mins,pct=Math.min(100,s.today/goal*100)
-  return <><section className="hero"><h1>{s.streak?`${s.streak}-day chain, ${s.plan.name}`:`Start your chain, ${s.plan.name}`}</h1><p>After {s.plan.cue}, study for {goal} minutes.</p><Chain days={s.days}/></section>
-  <div className="card"><h2>{pct>=100?'Goal done for today':`${s.today} of ${goal} minutes`}</h2><progress max="100" value={pct}/>{pct>=100&&s.plan.reward&&<p>Enjoy your reward: {s.plan.reward}.</p>}
-  <button onClick={()=>go('Focus')}>Start focus session</button></div>
-  <div className="card"><h2>{s.due.length?`${s.due.length} cards ready to review`:'No cards due'}</h2><button onClick={()=>go(s.courses.length?'Review':'Courses')}>{s.courses.length?'Review now':'Add a course'}</button></div></>}
+function Today({s,go}){const goal=s.plan.mins,pct=Math.min(100,Math.round(s.today/goal*100))
+  return <><h1>Hi, {s.plan.name} 👋</h1><div className="stats"><span>🔥 {s.streak} day streak</span><span>⭐ {s.xp} XP</span></div>
+  <section className="card"><h2>{pct>=100?'Daily goal reached':`Today’s goal: ${s.today} of ${goal} min`}</h2><progress max="100" value={pct}/>{pct>=100&&s.plan.reward&&<p>Enjoy your reward: {s.plan.reward}.</p>}<Chain days={s.days}/></section>
+  <h2>To do today</h2>{[[`Study for ${goal} minutes`,`After ${s.plan.cue}`,'Focus','⏱️'],[s.due.length?`Review ${s.due.length} flashcards`:'No cards due',s.due.length?'Spaced repetition':'Come back tomorrow','Review','🃏'],[s.courses.length?'Your study sets':'Create your first study set',`${s.courses.length} sets`,'Courses','📚']].map(([t,d,to,ic])=><button className="row" key={to} onClick={()=>go(to)}><i>{ic}</i><span><b>{t}</b><small>{d}</small></span>›</button>)}</>}
 
-function Courses({s,save}){return <><h1>Courses</h1>{s.courses.map(c=>{const n=Math.ceil((new Date(c.exam+'T00:00')-new Date())/864e5);return <div className="card" key={c.id}><h2>{c.name}</h2><p>{n>=0?`${n} days to exam`:'Exam has passed'}. {c.strong} of {c.total} cards strong.{n>0&&c.total>c.strong&&` Plan: practise ${Math.ceil((c.total-c.strong)/n)} weak cards a day.`}</p><progress max={c.total||1} value={c.strong}/><button className="link" onClick={()=>confirm(`Delete ${c.name}?`)&&save('courses/'+c.id,'DELETE')}>Delete course</button></div>})}
-  <form className="card" onSubmit={async e=>{const f=e.target;if(await save('courses','POST',values(e)))f.reset()}}><h2>Add a course</h2><label>Name<input name="name" required/></label><label>Exam date<input name="exam" type="date" required/></label><label>Notes<textarea name="notes" rows="6" placeholder="Paste full sentences" required/></label><button>Add course</button></form></>}
+function Courses({s,save,go}){const [add,setAdd]=useState(!s.courses.length)
+  return <><h1>Library</h1><div className="stats"><button className="soft">Study sets</button><button className="link" onClick={()=>go('Notes')}>Notes ({s.notes.length})</button></div>
+  <div className="sets">{s.courses.map((c,i)=>{const n=Math.ceil((new Date(c.exam+'T00:00')-new Date())/864e5);return <div className="card set" style={{borderTopColor:`hsl(${i*67+250} 65% 58%)`}} key={c.id}><h2>{c.name}</h2><p>{c.total} flashcards. {n>=0?`Exam in ${n} days.`:'Exam passed.'}{n>0&&c.total>c.strong&&` Practise ${Math.ceil((c.total-c.strong)/n)} a day.`}</p><progress max={c.total||1} value={c.strong}/><button onClick={()=>go('Review')}>Study</button><button className="link" onClick={()=>confirm(`Delete ${c.name}?`)&&save('courses/'+c.id,'DELETE')}>Delete</button></div>})}</div>
+  {add?<form className="card" onSubmit={async e=>{const f=e.target;if(await save('courses','POST',values(e))){f.reset();setAdd(false)}}}><h2>New study set</h2><label>Course name<input name="name" required/></label><label>Exam date<input name="exam" type="date" required/></label><label>Notes, turned into flashcards<textarea name="notes" rows="6" required/></label><button>Create set</button></form>:<button className="choice go" onClick={()=>setAdd(true)}>+ New study set</button>}</>}
 
 function Focus({s,save}){const [start,setStart]=useState(null),[sec,setSec]=useState(0),[id,setId]=useState(s.courses[0]?.id)
   useEffect(()=>{if(!start)return;const t=setInterval(()=>setSec(Math.floor((Date.now()-start)/1000)),500);return()=>clearInterval(t)},[start])
@@ -107,6 +117,6 @@ function App(){const [reset,setReset]=useState(false)
   if(reset&&user)return <NewPassword done={()=>setReset(false)}/>
   if(!s)return <main>{err?<><p>{err}</p><button onClick={load}>Try again</button></>:'Loading…'}</main>
   const Page={Today,Courses,Focus,Review,Progress,Notes,Groups,Settings}[tab]
-  return <><main>{err&&<p role="alert">{err}</p>}{!s.plan?<PlanForm save={save}/>:<Page s={s} save={save} go={setTab}/>}</main>
-  {s.plan&&<nav className="bottomnav">{['Today','Courses','Focus','Review','Progress','Notes','Groups','Settings'].map(t=><button className={t===tab?'selected':''} key={t} aria-current={t===tab?'page':undefined} onClick={()=>setTab(t)}>{t}</button>)}</nav>}</>}
+  return <><main>{err&&<p role="alert">{err}</p>}{!s.plan?<Onboarding save={save} go={setTab}/>:<Page s={s} save={save} go={setTab}/>}</main>
+  {s.plan&&<nav className="bottomnav">{[['Today','🏠','Home'],['Courses','📚','Library'],['Focus','➕','Study'],['Groups','👥','Groups'],['Progress','📊','Stats'],['Settings','👤','Profile']].map(([t,ic,l])=><button className={t===tab?'selected':''} key={t} aria-current={t===tab?'page':undefined} onClick={()=>setTab(t)}><span>{ic}</span><small>{l}</small></button>)}</nav>}</>}
 createRoot(document.getElementById('root')).render(<App/>)
