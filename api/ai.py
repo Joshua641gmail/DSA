@@ -5,7 +5,7 @@ def make_cards(notes):
     url = os.getenv("AI_WORKER_URL")
     if url:
         try:
-            req = urllib.request.Request(url, json.dumps({"notes": notes}).encode(), {"Content-Type": "application/json", "Authorization": f"Bearer {os.getenv('AI_WORKER_KEY', '')}"})
+            req = urllib.request.Request(url, json.dumps({"notes": notes}).encode(), {"Content-Type": "application/json", "User-Agent": "Soma/1.0", "Authorization": f"Bearer {os.getenv('AI_WORKER_KEY', '')}"})
             with urllib.request.urlopen(req, timeout=20) as r:
                 cards = [(str(c["prompt"]), str(c["answer"])[:200]) for c in json.load(r)["cards"][:30]]
             if cards:
@@ -30,7 +30,7 @@ def suggest(name, topic, colleges):
     if url:
         try:
             data = {"task": "challenge", "group": name, "topic": topic, "colleges": colleges}
-            req = urllib.request.Request(url, json.dumps(data).encode(), {"Content-Type": "application/json", "Authorization": f"Bearer {os.getenv('AI_WORKER_KEY', '')}"})
+            req = urllib.request.Request(url, json.dumps(data).encode(), {"Content-Type": "application/json", "User-Agent": "Soma/1.0", "Authorization": f"Bearer {os.getenv('AI_WORKER_KEY', '')}"})
             with urllib.request.urlopen(req, timeout=20) as r:
                 return str(json.load(r)["text"])
         except (OSError, ValueError, KeyError, TypeError):
@@ -44,10 +44,11 @@ def lesson(course, topic, text):
         return None
     try:
         data = {"task": "lesson", "course": course, "topic": topic, "text": text}
-        req = urllib.request.Request(url, json.dumps(data).encode(), {"Content-Type": "application/json", "Authorization": f"Bearer {os.getenv('AI_WORKER_KEY', '')}"})
+        req = urllib.request.Request(url, json.dumps(data).encode(), {"Content-Type": "application/json", "User-Agent": "Soma/1.0", "Authorization": f"Bearer {os.getenv('AI_WORKER_KEY', '')}"})
         with urllib.request.urlopen(req, timeout=25) as r:
             d = json.load(r)
         return {"relevant": d.get("relevant") is not False, "summary": str(d["summary"])[:1500], "points": [str(p)[:300] for p in d["points"][:6]],
                 "questions": [[str(q["prompt"])[:500], str(q["answer"])[:200]] for q in d["questions"][:3]]}
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        print("AI lesson failed:", type(e).__name__, getattr(e, "code", ""), e, flush=True)
         return None
