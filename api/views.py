@@ -5,7 +5,7 @@ from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from .reading import plan_chunks
-from .ai import make_cards, suggest
+from .ai import lesson, make_cards, suggest
 from .models import Chunk, Activity, Card, Block, Course, Group, Membership, Note, Plan, Post, Report
 
 hits = {}
@@ -226,6 +226,8 @@ def material(request, uid, today, b, pk):
     new = plan_chunks(text, c.notes)
     if Chunk.objects.filter(course__user=uid).count() + len(new) > 3000:
         return JsonResponse({"error": "Storage limit reached. Remove some material first."}, status=400)
+    if not new:
+        return JsonResponse({"error": "Nothing in this file matches the course outline."}, status=400)
     start = c.chunks.count()
     Chunk.objects.bulk_create([Chunk(course=c, pos=start + i, topic=t, text=p, core=core) for i, t, p, core in new])
 
@@ -235,9 +237,20 @@ def reading(request, uid, today, b):
     mins = Plan.objects.get(user=uid).mins if Plan.objects.filter(user=uid).exists() else 10
     if request.method == "POST":
         ch = get_object_or_404(mine, pk=b["id"], done=None)
+        if b.get("do") == "lesson":
+            if not ch.lesson:
+                data = lesson(ch.course.name, ch.topic, ch.text)
+                if not data:
+                    return JsonResponse({"error": "AI notes are not available right now."}, status=503)
+                if not data["relevant"]:
+                    ch.delete()
+                    return
+                ch.lesson = data
+                ch.save()
+            return
         ch.done = today
         ch.save()
-        cards = make_cards(ch.text)[:2]
+        cards = [(q[0], q[1]) for q in ch.lesson["questions"]] if ch.lesson else make_cards(ch.text)[:2]
         Card.objects.bulk_create([Card(course=ch.course, prompt=p, answer=a, due=today) for p, a in cards])
         spent = max(1, round(len(ch.text.split()) / 90))
         Activity.objects.create(user=uid, date=today, mins=spent, xp=spent * 2)
@@ -253,6 +266,6 @@ def reading(request, uid, today, b):
                 if q and left > 0:
                     ch = q.pop(0)
                     left -= len(ch.text.split())
-                    picks.append({"id": ch.id, "course": c.name, "topic": ch.topic, "text": ch.text, "core": core})
+                    picks.append({"id": ch.id, "course": c.name, "topic": ch.topic, "text": ch.text, "core": core, "lesson": ch.lesson})
     total = mine.count()
-    return JsonResponse({"picks": picks, "total": total, "done": mine.exclude(done=None).count(), "mins": mins})
+    return JsonResponse({"picks": picks, "total": total, "done": mine.exclude(done=None).count(), "mins": mins, "ai": bool(os.getenv("AI_WORKER_URL"))})

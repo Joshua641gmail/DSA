@@ -129,8 +129,10 @@ async function readFile(file){
   const pdfjs=await import('pdfjs-dist'),worker=await import('pdfjs-dist/build/pdf.worker.min.js?url')
   pdfjs.GlobalWorkerOptions.workerSrc=worker.default
   const doc=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise,pages=[]
-  for(let n=1;n<=Math.min(doc.numPages,300);n++)pages.push((await(await doc.getPage(n)).getTextContent()).items.map(i=>i.str).join(' '))
-  return pages.join(' ')}
+  for(let n=1;n<=Math.min(doc.numPages,300);n++)pages.push((await(await doc.getPage(n)).getTextContent()).items.map(i=>i.str+(i.hasEOL?'\n':'')).join(''))
+  const count={},key=l=>l.replace(/\d+/g,'').trim()
+  pages.forEach(p=>new Set(p.split('\n').map(key)).forEach(k=>count[k]=(count[k]||0)+1))
+  return pages.map(p=>p.split('\n').filter(l=>key(l)&&!(pages.length>4&&count[key(l)]>pages.length*.4)).join(' ')).join(' ')}
 function Read({s,save,go}){const [r,setR]=useState(),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false)
   const load=()=>call('reading').then(setR).catch(e=>setMsg(e.message))
   useEffect(()=>{load()},[])
@@ -138,9 +140,9 @@ function Read({s,save,go}){const [r,setR]=useState(),[msg,setMsg]=useState(''),[
     try{if(!await save('courses/'+f.unit.value+'/material','POST',{text:await readFile(file)}))throw Error('Upload failed. The file needs selectable text, under 300 pages.')
       f.reset();setMsg('Added to your plan.');await load()}catch(x){setMsg(x.message)}setBusy(false)}
   return <><h1>Today’s reading</h1>{r&&<><p>{r.done} of {r.total} passages read. Sized for {r.mins} minutes a day.</p><progress max={r.total||1} value={r.done}/>
-  {r.picks.map(p=><article className="card" key={p.id}><span className="pill">{p.core?'Must know':'Go further'}</span><h2>{p.course}</h2>{p.topic&&<p><b>{p.topic}</b></p>}<p>{p.text}</p><button onClick={async()=>{if(await save('reading','POST',{id:p.id}))await load()}}>I’ve read this</button></article>)}
+  {r.picks.map(p=><article className="card" key={p.id}><span className="pill">{p.core?'Must know':'Go further'}</span><h2>{p.course}</h2>{p.topic&&<p><b>{p.topic}</b></p>}{p.lesson?<><p>{p.lesson.summary}</p><ul>{p.lesson.points.map(x=><li key={x}>{x}</li>)}</ul><details><summary>Original passage</summary><p>{p.text}</p></details></>:<><p>{p.text}</p>{r.ai&&<button className="soft" onClick={async()=>{if(await save('reading','POST',{id:p.id,do:'lesson'}))await load()}}>Explain what I need to know</button>}</>}<button onClick={async()=>{if(await save('reading','POST',{id:p.id}))await load()}}>I’ve read this</button></article>)}
   {!r.picks.length&&<Buddy say={r.total?'Today’s reading is done. Try your flashcards!':'Upload your notes and I’ll plan your reading.'}/>}{r.done>0&&<button onClick={()=>go('Review')}>Test what I read</button>}</>}
-  {s.courses.length?<form className="card" onSubmit={upload}><h2>Upload material</h2><label>Course unit<select name="unit">{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>PDF or text file<input name="file" type="file" accept=".pdf,.txt,.md" required/></label><button disabled={busy}>Upload</button></form>:<button onClick={()=>go('Courses')}>Add a course unit first</button>}<p role="status">{msg}</p></>}
+  {s.courses.length?<form className="card" onSubmit={upload}><h2>Upload material</h2><label>Course unit<select name="unit">{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>PDF or text file<input name="file" type="file" accept=".pdf,.txt,.md" required/></label><button disabled={busy}>Upload</button><button type="button" className="link" onClick={async e=>{const id=e.target.form.unit.value;if(confirm('Remove all uploaded reading for this unit?')&&await save('courses/'+id+'/material','DELETE'))await load()}}>Remove this unit’s reading</button></form>:<button onClick={()=>go('Courses')}>Add a course unit first</button>}<p role="status">{msg}</p></>}
 function Menu({tab,setTab}){const [open,setOpen]=useState(false)
   return <><button className="burger" aria-label="Menu" onClick={()=>setOpen(true)}><MenuIcon/></button>{open&&<div className="shade" onClick={()=>setOpen(false)}><nav className="drawer">{[['Today','Home',Home],['Courses','Library',BookOpen],['Read','Daily reading',NotebookPen],['Review','Flashcards',RotateCcw],['Focus','Focus timer',Timer],['Groups','Groups',Users],['Notes','Notes',NotebookPen],['Progress','Progress',BarChart3],['Settings','Profile',User]].map(([t,l,Icon])=><button key={t} className={t===tab?'on':''} onClick={()=>setTab(t)}><Icon size={20}/>{l}</button>)}</nav></div>}</>}
 const TIPS={Courses:'Your course units live here.',Review:'Flip the card, then tell me honestly how it went.',Focus:'Start small. Two minutes counts.',Groups:'Join classmates and take on a challenge.',Progress:'Every study day adds to your chain.'}

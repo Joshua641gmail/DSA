@@ -70,3 +70,4 @@ class Chunk(m.Model):
     text = m.TextField()
     core = m.BooleanField(default=True)
     done = m.DateField(null=True)
+    lesson = m.JSONField(null=True)

@@ -36,3 +36,18 @@ def suggest(name, topic, colleges):
         except (OSError, ValueError, KeyError, TypeError):
             pass
     return random.choice(IDEAS)
+
+def lesson(course, topic, text):
+    """Worker task "lesson" turns a passage into study notes. Returns None if unavailable."""
+    url = os.getenv("AI_WORKER_URL")
+    if not url:
+        return None
+    try:
+        data = {"task": "lesson", "course": course, "topic": topic, "text": text}
+        req = urllib.request.Request(url, json.dumps(data).encode(), {"Content-Type": "application/json", "Authorization": f"Bearer {os.getenv('AI_WORKER_KEY', '')}"})
+        with urllib.request.urlopen(req, timeout=25) as r:
+            d = json.load(r)
+        return {"relevant": d.get("relevant") is not False, "summary": str(d["summary"])[:1500], "points": [str(p)[:300] for p in d["points"][:6]],
+                "questions": [[str(q["prompt"])[:500], str(q["answer"])[:200]] for q in d["questions"][:3]]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
