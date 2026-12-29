@@ -35,7 +35,7 @@ function Buddy({say}){return <div className="buddy"><svg viewBox="0 0 64 64" wid
 function UnitPicker({term,setTerm}){return <label>Year and semester<select value={term} onChange={e=>setTerm(e.target.value)}>{Object.keys(TERMS).map(t=><option key={t}>{t}</option>)}</select></label>}
 function Onboarding({save,go}){const [i,setI]=useState(0),[a,setA]=useState({mins:10}),[term,setTerm]=useState('Year 1, Semester 1'),[pick,setPick]=useState([]),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false)
   const set=k=>e=>setA({...a,[k]:e.target.value})
-  const say=['Hi, I’m Ember! What should I call you?','Let’s find your programme.','Pick the course units you’re taking.','When do your exams start?','Last step: tie studying to something you already do.'][i]
+  const say=['Hi, I’m Ember! What should I call you?','Let’s find your programme.','Pick the course units you’re taking.','When do your exams start? Leave it empty if you don’t know yet.','Last step: tie studying to something you already do.'][i]
   async function next(e){e.preventDefault()
     if(i===2&&!pick.length)return setMsg('Choose at least one course unit.')
     setMsg('');if(i<4)return setI(i+1)
@@ -48,14 +48,14 @@ function Onboarding({save,go}){const [i,setI]=useState(0),[a,setA]=useState({min
   {i===0&&<label>First name<input value={a.name||''} onChange={set('name')} required/></label>}
   {i===1&&[['University','Makerere University'],['College','College of Computing and Information Sciences (CoCIS)'],['Programme','BSc Computer Science']].map(([l,v])=><label key={l}>{l}<select><option>{v}</option></select></label>)}
   {i===2&&<><UnitPicker term={term} setTerm={t=>{setTerm(t);setPick([])}}/>{units(term).map(u=><label className="pick" key={u.code}><input type="checkbox" checked={pick.includes(u.code)} onChange={e=>setPick(e.target.checked?[...pick,u.code]:pick.filter(c=>c!==u.code))}/> {u.label}</label>)}</>}
-  {i===3&&<label>Exam date<input type="date" min={iso()} value={a.exam||''} onChange={set('exam')} required/></label>}
-  {i===4&&<><label>After I…<input value={a.cue||''} onChange={set('cue')} placeholder="finish supper" required/></label><label>I will study for<select value={a.mins} onChange={set('mins')}>{[2,10,25,45].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label></>}
+  {i===3&&<label>Exam date<input type="date" min={iso()} value={a.exam||''} onChange={set('exam')}/></label>}
+  {i===4&&<><label>After I…<input value={a.cue||''} onChange={set('cue')} placeholder="finish supper" required/></label><label>I will study for<select value={a.mins} onChange={set('mins')}>{[2,10,25,45,60,90,120].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label></>}
   <p role="alert">{msg}</p><button className="choice go" disabled={busy}>{busy?'Setting up…':'Continue'}</button>{i>0&&<button type="button" className="link" onClick={()=>setI(i-1)}>Back</button>}</form>}
 function PlanForm({plan,save}){return <form className="card" onSubmit={e=>save('plan','POST',values(e))}>
   <h2>Your habit plan</h2>
   <label>First name<input name="name" defaultValue={plan?.name} required/></label>
   <label>After I…<input name="cue" defaultValue={plan?.cue} placeholder="finish supper" required/></label>
-  <label>I will study for<select name="mins" defaultValue={plan?.mins||10}>{[2,10,25,45].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label>
+  <label>I will study for<select name="mins" defaultValue={plan?.mins||10}>{[2,10,25,45,60,90,120].map(n=><option key={n} value={n}>{n} minutes</option>)}</select></label>
   <label>College or campus<input name="college" defaultValue={plan?.college}/></label>
   <label>Interests, seen by group members<input name="interests" defaultValue={plan?.interests} placeholder="health, coding, design"/></label>
   <label>Then I get<input name="reward" defaultValue={plan?.reward} placeholder="one episode"/></label>
@@ -63,16 +63,16 @@ function PlanForm({plan,save}){return <form className="card" onSubmit={e=>save('
 function Chain({days}){return <div className="chain" role="img" aria-label="Study days in the last 28 days">{[...Array(28)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-27+i);const k=iso(d);return <i key={k} title={k} className={k in days?'on':''}/>})}</div>}
 
 function Today({s,go}){const [tab,setTab]=useState('tasks'),goal=s.plan.mins
-  const tasks=[[s.due.length?`Review ${s.due.length} flashcards`:'Flashcards are up to date',RotateCcw,'Review','mint',!s.due.length],[`Study for ${goal} minutes`,Timer,'Focus','violet',s.today>=goal],['Check your study sets',BookOpen,'Courses','coral',false]]
+  const tasks=[[s.due.length?`Review ${s.due.length} flashcards`:'Flashcards are up to date',RotateCcw,'Review','mint',!s.due.length],[`Study for ${goal} minutes`,Timer,'Focus','violet',s.today>=goal],['Do today’s reading',BookOpen,'Read','coral',false]]
   return <><span className="streak"><Flame size={18}/>{s.streak}</span><h1>Good day, {s.plan.name}!</h1><div className="tabs">{[['tasks','Daily tasks'],['exams',`Exams (${s.courses.length})`]].map(([k,l])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}</div>
   {tab==='tasks'?<><p className="pill">{tasks.filter(t=>t[4]).length} of 3 completed</p>{tasks.map(([t,Icon,to,c,done])=><div className="card task" key={to}><i className={c}><Icon size={20}/></i><b>{done?<s>{t}</s>:t}</b><button onClick={()=>go(to)}>{done?'Open':'Start'}</button></div>)}<div className="card"><p>{s.today} of {goal} minutes. After {s.plan.cue}.</p><progress max={goal} value={s.today}/><Chain days={s.days}/></div></>
-  :s.courses.map(c=><div className="card" key={c.id}><b>{c.name}</b><p>{Math.max(0,Math.ceil((new Date(c.exam+'T00:00')-new Date())/864e5))} days to go</p><progress max={c.total||1} value={c.strong}/></div>)}</>}
+  :s.courses.map(c=><div className="card" key={c.id}><b>{c.name}</b><p>{c.exam?`${Math.max(0,Math.ceil((new Date(c.exam+'T00:00')-new Date())/864e5))} days to go`:'Exam date not set'}</p><progress max={c.total||1} value={c.strong}/></div>)}</>}
 
 function Courses({s,save,go}){const [add,setAdd]=useState(!s.courses.length),[term,setTerm]=useState('Year 1, Semester 1')
   async function create(e){const f=e.target,v=values(e);const u=units(term).find(u=>u.code===v.unit);if(await save('courses','POST',studySet(u,v.exam,v.own.trim()))){f.reset();setAdd(false)}}
   return <><h1>Library</h1><button className="soft" onClick={()=>go('Notes')}>Notes ({s.notes.length})</button>
   <div className="sets">{s.courses.map((c,i)=><div className="card set" style={{borderTopColor:['#8b5cf6','#ff6b6b','#2dd4a7','#ffc043'][i%4]}} key={c.id}><h2>{c.name}</h2><p>{c.total} cards, {c.strong} strong</p><progress max={c.total||1} value={c.strong}/><details><summary>Topics and reference</summary><p className="notes">{c.notes}</p></details><button onClick={()=>go('Review')}>Study</button><button className="link" onClick={()=>confirm(`Delete ${c.name}?`)&&save('courses/'+c.id,'DELETE')}>Delete</button></div>)}</div>
-  {add?<form className="card" onSubmit={create}><h2>Add a course unit</h2><UnitPicker term={term} setTerm={setTerm}/><label>Course unit<select name="unit">{units(term).map(u=><option key={u.code} value={u.code}>{u.label}</option>)}</select></label><label>Exam date<input name="exam" type="date" min={iso()} required/></label><label>Your own notes (optional)<textarea name="own" rows="4"/></label><button>Add</button></form>:<button className="choice go" onClick={()=>setAdd(true)}><Plus size={18}/> Add course unit</button>}</>}
+  {add?<form className="card" onSubmit={create}><h2>Add a course unit</h2><UnitPicker term={term} setTerm={setTerm}/><label>Course unit<select name="unit">{units(term).map(u=><option key={u.code} value={u.code}>{u.label}</option>)}</select></label><label>Exam date (optional)<input name="exam" type="date" min={iso()}/></label><label>Your own notes (optional)<textarea name="own" rows="4"/></label><button>Add</button></form>:<button className="choice go" onClick={()=>setAdd(true)}><Plus size={18}/> Add course unit</button>}</>}
 
 function Focus({s,save}){const [start,setStart]=useState(null),[sec,setSec]=useState(0),[id,setId]=useState(s.courses[0]?.id)
   useEffect(()=>{if(!start)return;const t=setInterval(()=>setSec(Math.floor((Date.now()-start)/1000)),500);return()=>clearInterval(t)},[start])
@@ -124,8 +124,25 @@ function Notes({s,save}){const [text,setText]=useState('')
   return <><h1>Notes</h1><form className="card" onSubmit={async e=>{const f=e.target;if(await save('notes','POST',values(e))){f.reset();setText('')}}}><label>Title<input name="title" required/></label><label>Note<textarea name="text" rows="6" value={text} onChange={e=>setText(e.target.value)} required/></label>{Speech&&<button type="button" className="soft" onClick={speak}>🎙️ Dictate</button>}<button>Save note</button></form>
   {s.notes.map(n=><div className="card" key={n.id}><h2>{n.title}</h2><p className="notes">{n.text}</p><button className="link" onClick={()=>confirm('Delete this note?')&&save('notes','DELETE',{id:n.id})}>Delete</button></div>)}</>}
 
+async function readFile(file){
+  if(!file.name.toLowerCase().endsWith('.pdf'))return file.text()
+  const pdfjs=await import('pdfjs-dist'),worker=await import('pdfjs-dist/build/pdf.worker.min.js?url')
+  pdfjs.GlobalWorkerOptions.workerSrc=worker.default
+  const doc=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise,pages=[]
+  for(let n=1;n<=Math.min(doc.numPages,300);n++)pages.push((await(await doc.getPage(n)).getTextContent()).items.map(i=>i.str).join(' '))
+  return pages.join(' ')}
+function Read({s,save,go}){const [r,setR]=useState(),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false)
+  const load=()=>call('reading').then(setR).catch(e=>setMsg(e.message))
+  useEffect(()=>{load()},[])
+  async function upload(e){e.preventDefault();const f=e.target,file=f.file.files[0];setBusy(true);setMsg('Reading your file…')
+    try{if(!await save('courses/'+f.unit.value+'/material','POST',{text:await readFile(file)}))throw Error('Upload failed. The file needs selectable text, under 300 pages.')
+      f.reset();setMsg('Added to your plan.');await load()}catch(x){setMsg(x.message)}setBusy(false)}
+  return <><h1>Today’s reading</h1>{r&&<><p>{r.done} of {r.total} passages read. Sized for {r.mins} minutes a day.</p><progress max={r.total||1} value={r.done}/>
+  {r.picks.map(p=><article className="card" key={p.id}><span className="pill">{p.core?'Must know':'Go further'}</span><h2>{p.course}</h2>{p.topic&&<p><b>{p.topic}</b></p>}<p>{p.text}</p><button onClick={async()=>{if(await save('reading','POST',{id:p.id}))await load()}}>I’ve read this</button></article>)}
+  {!r.picks.length&&<Buddy say={r.total?'Today’s reading is done. Try your flashcards!':'Upload your notes and I’ll plan your reading.'}/>}{r.done>0&&<button onClick={()=>go('Review')}>Test what I read</button>}</>}
+  {s.courses.length?<form className="card" onSubmit={upload}><h2>Upload material</h2><label>Course unit<select name="unit">{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>PDF or text file<input name="file" type="file" accept=".pdf,.txt,.md" required/></label><button disabled={busy}>Upload</button></form>:<button onClick={()=>go('Courses')}>Add a course unit first</button>}<p role="status">{msg}</p></>}
 function Menu({tab,setTab}){const [open,setOpen]=useState(false)
-  return <><button className="burger" aria-label="Menu" onClick={()=>setOpen(true)}><MenuIcon/></button>{open&&<div className="shade" onClick={()=>setOpen(false)}><nav className="drawer">{[['Today','Home',Home],['Courses','Library',BookOpen],['Review','Flashcards',RotateCcw],['Focus','Focus timer',Timer],['Groups','Groups',Users],['Notes','Notes',NotebookPen],['Progress','Progress',BarChart3],['Settings','Profile',User]].map(([t,l,Icon])=><button key={t} className={t===tab?'on':''} onClick={()=>setTab(t)}><Icon size={20}/>{l}</button>)}</nav></div>}</>}
+  return <><button className="burger" aria-label="Menu" onClick={()=>setOpen(true)}><MenuIcon/></button>{open&&<div className="shade" onClick={()=>setOpen(false)}><nav className="drawer">{[['Today','Home',Home],['Courses','Library',BookOpen],['Read','Daily reading',NotebookPen],['Review','Flashcards',RotateCcw],['Focus','Focus timer',Timer],['Groups','Groups',Users],['Notes','Notes',NotebookPen],['Progress','Progress',BarChart3],['Settings','Profile',User]].map(([t,l,Icon])=><button key={t} className={t===tab?'on':''} onClick={()=>setTab(t)}><Icon size={20}/>{l}</button>)}</nav></div>}</>}
 const TIPS={Courses:'Your course units live here.',Review:'Flip the card, then tell me honestly how it went.',Focus:'Start small. Two minutes counts.',Groups:'Join classmates and take on a challenge.',Progress:'Every study day adds to your chain.'}
 function Guide({tab}){const [,redraw]=useState(0);let seen;try{seen=localStorage.getItem('tip'+tab)}catch{}
   return TIPS[tab]&&!seen?<div onClick={()=>{try{localStorage.setItem('tip'+tab,1)}catch{}redraw(n=>n+1)}}><Buddy say={TIPS[tab]+' (Tap to close.)'}/></div>:null}
@@ -138,7 +155,7 @@ function App(){const [reset,setReset]=useState(false)
   if(user===null)return <Auth/>
   if(reset&&user)return <NewPassword done={()=>setReset(false)}/>
   if(!s)return <main>{err?<><p>{err}</p><button onClick={load}>Try again</button></>:'Loading…'}</main>
-  const Page={Today,Courses,Focus,Review,Progress,Notes,Groups,Settings}[tab]
+  const Page={Today,Courses,Focus,Review,Progress,Read,Notes,Groups,Settings}[tab]
   return <><main>{err&&<p role="alert">{err}</p>}{!s.plan?<Onboarding save={save} go={setTab}/>:<><Guide key={tab} tab={tab}/><Page s={s} save={save} go={setTab}/></>}</main>
   {s.plan&&<Menu tab={tab} setTab={setTab}/>}</>}
 createRoot(document.getElementById('root')).render(<App/>)

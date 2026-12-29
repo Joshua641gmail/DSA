@@ -12,7 +12,7 @@ class Plan(m.Model):
 class Course(m.Model):
     user = m.CharField(max_length=64, db_index=True)
     name = m.CharField(max_length=80)
-    exam = m.DateField()
+    exam = m.DateField(null=True, blank=True)
     notes = m.TextField()
 
 class Card(m.Model):
@@ -62,3 +62,11 @@ class Activity(m.Model):
     date = m.DateField()
     mins = m.PositiveSmallIntegerField(default=0)
     xp = m.PositiveSmallIntegerField(default=0)
+
+class Chunk(m.Model):
+    course = m.ForeignKey(Course, m.CASCADE, related_name="chunks")
+    pos = m.PositiveIntegerField()
+    topic = m.CharField(max_length=120, blank=True)
+    text = m.TextField()
+    core = m.BooleanField(default=True)
+    done = m.DateField(null=True)

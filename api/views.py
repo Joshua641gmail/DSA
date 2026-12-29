@@ -4,8 +4,9 @@ from functools import lru_cache, wraps
 from django.db.models import Count, Sum
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from .reading import plan_chunks
 from .ai import make_cards, suggest
-from .models import Activity, Card, Block, Course, Group, Membership, Note, Plan, Post, Report
+from .models import Chunk, Activity, Card, Block, Course, Group, Membership, Note, Plan, Post, Report
 
 hits = {}
 
@@ -60,21 +61,21 @@ def state(request, uid, today, body):
         days[a.date] = days.get(a.date, 0) + a.mins
     plan = Plan.objects.filter(user=uid).values("name", "cue", "mins", "reward", "college", "interests").first()
     due = Card.objects.filter(course__user=uid, due__lte=today).order_by("due")
-    courses = [{"id": c.id, "name": c.name, "exam": c.exam, "notes": c.notes, "total": c.cards.count(), "strong": c.cards.filter(box__gte=3).count()} for c in Course.objects.filter(user=uid).order_by("exam")]
+    courses = [{"id": c.id, "name": c.name, "exam": c.exam, "notes": c.notes, "total": c.cards.count(), "strong": c.cards.filter(box__gte=3).count()} for c in Course.objects.filter(user=uid).order_by("exam", "id")]
     return JsonResponse({"notes": list(Note.objects.filter(user=uid).order_by("-id").values("id", "title", "text")), "plan": plan, "courses": courses, "due": list(due.values("id", "prompt", "answer")[:15]),
         "streak": streak(set(days), today), "today": days.get(today, 0), "xp": log.aggregate(x=Sum("xp"))["x"] or 0,
         "days": {d.isoformat(): m for d, m in days.items()}})
 
 @api("POST")
 def plan(request, uid, today, b):
-    Plan.objects.update_or_create(user=uid, defaults={"name": b["name"][:40], "cue": b["cue"][:80], "mins": min(max(int(b["mins"]), 2), 90), "reward": b.get("reward", "")[:80], "college": b.get("college", "")[:80], "interests": b.get("interests", "")[:120]})
+    Plan.objects.update_or_create(user=uid, defaults={"name": b["name"][:40], "cue": b["cue"][:80], "mins": min(max(int(b["mins"]), 2), 180), "reward": b.get("reward", "")[:80], "college": b.get("college", "")[:80], "interests": b.get("interests", "")[:120]})
 
 @api("POST")
 def courses(request, uid, today, b):
     name, notes = b["name"].strip()[:80], b["notes"].strip()[:20000]
     if not name or not notes or Course.objects.filter(user=uid).count() >= 20:
         raise ValueError
-    exam = date.fromisoformat(b["exam"])
+    exam = date.fromisoformat(b["exam"]) if b.get("exam") else None
     own = None if os.getenv("AI_WORKER_URL") else b.get("cards")
     cards = [(str(p)[:500], str(a)[:200]) for p, a in own[:30]] if own else make_cards(notes)
     c = Course.objects.create(user=uid, name=name, exam=exam, notes=notes)
@@ -191,6 +192,7 @@ def mine(uid):
 @api("GET")
 def export(request, uid, today, b):
     data = {q.model.__name__: list(q.values()) for q in mine(uid)}
+    data["Chunk"] = list(Chunk.objects.filter(course__user=uid).values())
     data["Card"] = list(Card.objects.filter(course__user=uid).values())
     return JsonResponse(data)
 
@@ -211,3 +213,46 @@ def account(request, uid, today, b):
         leave(m)
     for q in mine(uid):
         q.delete()
+
+@api("POST DELETE")
+def material(request, uid, today, b, pk):
+    c = get_object_or_404(Course, pk=pk, user=uid)
+    if request.method == "DELETE":
+        c.chunks.all().delete()
+        return
+    text = str(b["text"])[:400000]
+    if len(text.split()) < 30:
+        return JsonResponse({"error": "No readable text found. Scanned pages are not supported yet."}, status=400)
+    new = plan_chunks(text, c.notes)
+    if Chunk.objects.filter(course__user=uid).count() + len(new) > 3000:
+        return JsonResponse({"error": "Storage limit reached. Remove some material first."}, status=400)
+    start = c.chunks.count()
+    Chunk.objects.bulk_create([Chunk(course=c, pos=start + i, topic=t, text=p, core=core) for i, t, p, core in new])
+
+@api("GET POST")
+def reading(request, uid, today, b):
+    mine = Chunk.objects.filter(course__user=uid)
+    mins = Plan.objects.get(user=uid).mins if Plan.objects.filter(user=uid).exists() else 10
+    if request.method == "POST":
+        ch = get_object_or_404(mine, pk=b["id"], done=None)
+        ch.done = today
+        ch.save()
+        cards = make_cards(ch.text)[:2]
+        Card.objects.bulk_create([Card(course=ch.course, prompt=p, answer=a, due=today) for p, a in cards])
+        spent = max(1, round(len(ch.text.split()) / 90))
+        Activity.objects.create(user=uid, date=today, mins=spent, xp=spent * 2)
+        return
+    # About 90 words per study minute leaves time for recall.
+    left = mins * 90 - sum(len(t.split()) for t in mine.filter(done=today).values_list("text", flat=True))
+    courses = sorted(Course.objects.filter(user=uid), key=lambda c: (c.exam is None or c.exam < today, c.exam or today, c.id))
+    picks = []
+    for core in (True, False):
+        queues = [list(c.chunks.filter(done=None, core=core).order_by("pos")[:30]) for c in courses]
+        while left > 0 and any(queues):
+            for c, q in zip(courses, queues):
+                if q and left > 0:
+                    ch = q.pop(0)
+                    left -= len(ch.text.split())
+                    picks.append({"id": ch.id, "course": c.name, "topic": ch.topic, "text": ch.text, "core": core})
+    total = mine.count()
+    return JsonResponse({"picks": picks, "total": total, "done": mine.exclude(done=None).count(), "mins": mins})
