@@ -3,10 +3,16 @@ import {createRoot} from 'react-dom/client'
 import {createClient} from '@supabase/supabase-js'
 import './style.css'
 import {TERMS,units,studySet} from './curriculum'
-import {Menu as MenuIcon,Home,BookOpen,RotateCcw,Timer,Users,NotebookPen,BarChart3,User,Flame,Plus,Frown,Meh,Smile} from 'lucide-react'
+import {Menu as MenuIcon,Home,BookOpen,RotateCcw,Timer,Users,NotebookPen,BarChart3,User,Flame,Sparkles,Plus,Frown,Meh,Smile} from 'lucide-react'
 const sb=createClient(__URL__,__KEY__)
 const iso=(d=new Date())=>d.toLocaleDateString('en-CA')
+const notify=d=>window.dispatchEvent(new CustomEvent('work',{detail:d}))
 async function call(path,method='GET',body){
+  if(method==='GET')return send(path,method,body)
+  notify({busy:body?.do==='lesson'?'Ember is reading and summarising…':path.endsWith('material')?'Building your reading plan…':path==='courses'?'Creating your study set…':body?.do==='idea'?'Thinking up a challenge…':'Saving…'})
+  try{const r=await send(path,method,body);notify({done:body?.do==='lesson'?'Study notes ready':path==='reading'?'Passage done. XP earned!':'Saved'});return r}
+  catch(e){notify({done:e.message,bad:true});throw e}}
+async function send(path,method,body){
   const {data}=await sb.auth.getSession()
   const r=await fetch('/api/'+path,{method,headers:{Authorization:'Bearer '+data.session?.access_token,'X-Today':iso()},body:body&&JSON.stringify(body)})
   const j=await r.json().catch(()=>({}))
@@ -62,11 +68,12 @@ function PlanForm({plan,save}){return <form className="card" onSubmit={e=>save('
   <button>Save plan</button></form>}
 function Chain({days}){return <div className="chain" role="img" aria-label="Study days in the last 28 days">{[...Array(28)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-27+i);const k=iso(d);return <i key={k} title={k} className={k in days?'on':''}/>})}</div>}
 
-function Today({s,go}){const [tab,setTab]=useState('tasks'),goal=s.plan.mins
-  const tasks=[[s.due.length?`Review ${s.due.length} flashcards`:'Flashcards are up to date',RotateCcw,'Review','mint',!s.due.length],[`Study for ${goal} minutes`,Timer,'Focus','violet',s.today>=goal],['Do today’s reading',BookOpen,'Read','coral',false]]
-  return <><span className="streak"><Flame size={18}/>{s.streak}</span><h1>Good day, {s.plan.name}!</h1><div className="tabs">{[['tasks','Daily tasks'],['exams',`Exams (${s.courses.length})`]].map(([k,l])=><button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}</div>
-  {tab==='tasks'?<><p className="pill">{tasks.filter(t=>t[4]).length} of 3 completed</p>{tasks.map(([t,Icon,to,c,done])=><div className="card task" key={to}><i className={c}><Icon size={20}/></i><b>{done?<s>{t}</s>:t}</b><button onClick={()=>go(to)}>{done?'Open':'Start'}</button></div>)}<div className="card"><p>{s.today} of {goal} minutes. After {s.plan.cue}.</p><progress max={goal} value={s.today}/><Chain days={s.days}/></div></>
-  :s.courses.map(c=><div className="card" key={c.id}><b>{c.name}</b><p>{c.exam?`${Math.max(0,Math.ceil((new Date(c.exam+'T00:00')-new Date())/864e5))} days to go`:'Exam date not set'}</p><progress max={c.total||1} value={c.strong}/></div>)}</>}
+function Today({s,go}){const goal=s.plan.mins,h=new Date().getHours()
+  return <><p className="hello">Good {h<12?'morning':h<17?'afternoon':'evening'}</p><h1>{s.plan.name}</h1><span className="pill gold"><Flame size={14}/> {s.streak} day streak</span>
+  <button className="hero-card" onClick={()=>go('Read')}><Sparkles/><span><b>Turn notes into study material</b><small>Upload a PDF and get a daily reading plan</small></span>›</button>
+  <div className="tiles">{[['Read','Reading',BookOpen,'violet'],['Review',`Cards (${s.due.length})`,RotateCcw,'mint'],['Focus','Focus',Timer,'gold'],['Groups','Groups',Users,'coral']].map(([t,l,Icon,c])=><button key={t} onClick={()=>go(t)}><i className={c}><Icon size={22}/></i>{l}</button>)}</div>
+  <div className="card"><b>{Math.min(s.today,goal)} of {goal} minutes today</b><progress max={goal} value={s.today}/><small>After {s.plan.cue}.</small><Chain days={s.days}/></div>
+  <h2>Your exams</h2>{s.courses.map(c=><div className="card" key={c.id}><b>{c.name}</b><p>{c.exam?`${Math.max(0,Math.ceil((new Date(c.exam+'T00:00')-new Date())/864e5))} days to go`:'Date not set'}</p><progress max={c.total||1} value={c.strong}/></div>)}</>}
 
 function Courses({s,save,go}){const [add,setAdd]=useState(!s.courses.length),[term,setTerm]=useState('Year 1, Semester 1')
   async function create(e){const f=e.target,v=values(e);const u=units(term).find(u=>u.code===v.unit);if(await save('courses','POST',studySet(u,v.exam,v.own.trim()))){f.reset();setAdd(false)}}
@@ -74,13 +81,18 @@ function Courses({s,save,go}){const [add,setAdd]=useState(!s.courses.length),[te
   <div className="sets">{s.courses.map((c,i)=><div className="card set" style={{borderTopColor:['#8b5cf6','#ff6b6b','#2dd4a7','#ffc043'][i%4]}} key={c.id}><h2>{c.name}</h2><p>{c.total} cards, {c.strong} strong</p><progress max={c.total||1} value={c.strong}/><details><summary>Topics and reference</summary><p className="notes">{c.notes}</p></details><button onClick={()=>go('Review')}>Study</button><button className="link" onClick={()=>confirm(`Delete ${c.name}?`)&&save('courses/'+c.id,'DELETE')}>Delete</button></div>)}</div>
   {add?<form className="card" onSubmit={create}><h2>Add a course unit</h2><UnitPicker term={term} setTerm={setTerm}/><label>Course unit<select name="unit">{units(term).map(u=><option key={u.code} value={u.code}>{u.label}</option>)}</select></label><label>Exam date (optional)<input name="exam" type="date" min={iso()}/></label><label>Your own notes (optional)<textarea name="own" rows="4"/></label><button>Add</button></form>:<button className="choice go" onClick={()=>setAdd(true)}><Plus size={18}/> Add course unit</button>}</>}
 
-function Focus({s,save}){const [start,setStart]=useState(null),[sec,setSec]=useState(0),[id,setId]=useState(s.courses[0]?.id)
-  useEffect(()=>{if(!start)return;const t=setInterval(()=>setSec(Math.floor((Date.now()-start)/1000)),500);return()=>clearInterval(t)},[start])
-  const c=s.courses.find(c=>c.id==id)
-  return <><h1>Focus</h1><div className="card center"><div className="clock">{String(sec/60|0).padStart(2,'0')}:{String(sec%60).padStart(2,'0')}</div><progress max={s.plan.mins*60} value={sec}/>
-  {!start?<button onClick={()=>setStart(Date.now()-sec*1000)}>{sec?'Resume':'Start'}</button>:<button onClick={()=>setStart(null)}>Pause</button>}
-  <button disabled={sec<60} onClick={async()=>{if(await save('sessions','POST',{mins:sec/60|0})){setStart(null);setSec(0)}}}>Finish and log</button></div>
-  {c&&<div className="card"><select aria-label="Course" value={id} onChange={e=>setId(e.target.value)}>{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><p className="notes">{c.notes}</p></div>}</>}
+const readFocus=()=>{try{return JSON.parse(localStorage.getItem('focus'))||{acc:0}}catch{return {acc:0}}}
+const elapsed=f=>Math.min(10800,f.acc+(f.start?Math.floor((Date.now()-f.start)/1000):0))
+const clock=n=>String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
+function useFocus(){const [f,setF]=useState(readFocus),[,tick]=useState(0)
+  useEffect(()=>{const t=setInterval(()=>{setF(readFocus());tick(n=>n+1)},500);return()=>clearInterval(t)},[])
+  return [f,elapsed(f),v=>{try{localStorage.setItem('focus',JSON.stringify(v))}catch{}setF(v)}]}
+function Focus({s,save}){const [f,sec,set]=useFocus()
+  return <><h1>Focus session</h1><div className="card center"><div className="ring" style={{'--p':Math.min(100,sec/(s.plan.mins*60)*100)}}><span>{clock(sec)}</span></div>
+  <p>{f.start?'Running. You can leave this screen.':sec?'Paused':`Goal: ${s.plan.mins} minutes`}</p>
+  <button onClick={()=>set(f.start?{acc:sec}:{acc:sec,start:Date.now()})}>{f.start?'Pause':sec?'Resume':'Start'}</button>
+  <button className="soft" disabled={sec<60} onClick={async()=>{if(await save('sessions','POST',{mins:sec/60|0}))set({acc:0})}}>Finish and log</button></div></>}
+function Mini({open}){const [f,sec]=useFocus();return f.start?<button className="mini" onClick={open}><Timer size={16}/> {clock(sec)}</button>:null}
 
 function Review({s,save}){const [show,setShow]=useState(false),c=s.due[0]
   const rate=async good=>{if(await save('review','POST',{id:c.id,good}))setShow(false)}
@@ -124,6 +136,20 @@ function Notes({s,save}){const [text,setText]=useState('')
   return <><h1>Notes</h1><form className="card" onSubmit={async e=>{const f=e.target;if(await save('notes','POST',values(e))){f.reset();setText('')}}}><label>Title<input name="title" required/></label><label>Note<textarea name="text" rows="6" value={text} onChange={e=>setText(e.target.value)} required/></label>{Speech&&<button type="button" className="soft" onClick={speak}>🎙️ Dictate</button>}<button>Save note</button></form>
   {s.notes.map(n=><div className="card" key={n.id}><h2>{n.title}</h2><p className="notes">{n.text}</p><button className="link" onClick={()=>confirm('Delete this note?')&&save('notes','DELETE',{id:n.id})}>Delete</button></div>)}</>}
 
+const rich=t=>String(t).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/).map((x,i)=>x.startsWith('**')&&x.length>4?<strong key={i}>{x.slice(2,-2)}</strong>:x.startsWith('*')&&x.length>2&&x.endsWith('*')?<em key={i}>{x.slice(1,-1)}</em>:x)
+function Pretty({text}){const out=[];let para=[]
+  const flush=()=>{if(para.length)out.push(<p key={out.length}>{para.join(' ')}</p>);para=[]}
+  for(const part of text.replace(/\s*[•▪●◦]\s*/g,'\n• ').split('\n'))for(const [n,x] of part.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).entries()){
+    if(n===0&&x.startsWith('• ')){flush();out.push(<li key={out.length}>{x.slice(2)}</li>)}
+    else if(/^\d+(\.\d+)+\s+\S/.test(x)&&x.length<80){flush();out.push(<h3 key={out.length}>{x}</h3>)}
+    else{para.push(x);if(para.length===3)flush()}}
+  flush();return <>{out}</>}
+function Passage({p,ai,save,load}){const [view,setView]=useState(p.lesson?'notes':'text'),[size,setSize]=useState(17)
+  return <article className="card reader" style={{fontSize:size}}><span className="pill">{p.core?'Must know':'Go further'}</span><h2>{p.topic||p.course}</h2><small>{p.course}</small>
+  <div className="tabs">{[['notes','Study notes'],['text','Original']].map(([k,l])=><button key={k} className={view===k?'on':''} onClick={()=>setView(k)}>{l}</button>)}<button aria-label="Smaller text" onClick={()=>setSize(Math.max(14,size-2))}>A−</button><button aria-label="Larger text" onClick={()=>setSize(Math.min(25,size+2))}>A+</button></div>
+  {view==='text'?<Pretty text={p.text}/>:p.lesson?<><h3>In short</h3><p>{rich(p.lesson.summary)}</p><h3>Must remember</h3><ul>{p.lesson.points.map(x=><li key={x}>{rich(x)}</li>)}</ul><h3>Check yourself</h3>{p.lesson.questions.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</>
+  :ai?<button onClick={async()=>{if(await save('reading','POST',{id:p.id,do:'lesson'}))await load()}}><Sparkles size={16}/> Summarise for me</button>:<p>AI notes are not set up.</p>}
+  <button className="choice go" onClick={async()=>{if(await save('reading','POST',{id:p.id}))await load()}}>I’ve read this</button></article>}
 async function readFile(file){
   if(!file.name.toLowerCase().endsWith('.pdf'))return file.text()
   const pdfjs=await import('pdfjs-dist'),worker=await import('pdfjs-dist/build/pdf.worker.min.js?url')
@@ -140,7 +166,7 @@ function Read({s,save,go}){const [r,setR]=useState(),[msg,setMsg]=useState(''),[
     try{if(!await save('courses/'+f.unit.value+'/material','POST',{text:await readFile(file)}))throw Error('Upload failed. The file needs selectable text, under 300 pages.')
       f.reset();setMsg('Added to your plan.');await load()}catch(x){setMsg(x.message)}setBusy(false)}
   return <><h1>Today’s reading</h1>{r&&<><p>{r.done} of {r.total} passages read. Sized for {r.mins} minutes a day.</p><progress max={r.total||1} value={r.done}/>
-  {r.picks.map(p=><article className="card" key={p.id}><span className="pill">{p.core?'Must know':'Go further'}</span><h2>{p.course}</h2>{p.topic&&<p><b>{p.topic}</b></p>}{p.lesson?<><p>{p.lesson.summary}</p><ul>{p.lesson.points.map(x=><li key={x}>{x}</li>)}</ul><details><summary>Original passage</summary><p>{p.text}</p></details></>:<><p>{p.text}</p>{r.ai&&<button className="soft" onClick={async()=>{if(await save('reading','POST',{id:p.id,do:'lesson'}))await load()}}>Explain what I need to know</button>}</>}<button onClick={async()=>{if(await save('reading','POST',{id:p.id}))await load()}}>I’ve read this</button></article>)}
+  {r.picks[0]&&<><p>{r.picks.length} left today</p><Passage key={r.picks[0].id+String(!!r.picks[0].lesson)} p={r.picks[0]} ai={r.ai} save={save} load={load}/></>}
   {!r.picks.length&&<Buddy say={r.total?'Today’s reading is done. Try your flashcards!':'Upload your notes and I’ll plan your reading.'}/>}{r.done>0&&<button onClick={()=>go('Review')}>Test what I read</button>}</>}
   {s.courses.length?<form className="card" onSubmit={upload}><h2>Upload material</h2><label>Course unit<select name="unit">{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>PDF or text file<input name="file" type="file" accept=".pdf,.txt,.md" required/></label><button disabled={busy}>Upload</button><button type="button" className="link" onClick={async e=>{const id=e.target.form.unit.value;if(confirm('Remove all uploaded reading for this unit?')&&await save('courses/'+id+'/material','DELETE'))await load()}}>Remove this unit’s reading</button></form>:<button onClick={()=>go('Courses')}>Add a course unit first</button>}<p role="status">{msg}</p></>}
 function Menu({tab,setTab}){const [open,setOpen]=useState(false)
@@ -148,6 +174,13 @@ function Menu({tab,setTab}){const [open,setOpen]=useState(false)
 const TIPS={Courses:'Your course units live here.',Review:'Flip the card, then tell me honestly how it went.',Focus:'Start small. Two minutes counts.',Groups:'Join classmates and take on a challenge.',Progress:'Every study day adds to your chain.'}
 function Guide({tab}){const [,redraw]=useState(0);let seen;try{seen=localStorage.getItem('tip'+tab)}catch{}
   return TIPS[tab]&&!seen?<div onClick={()=>{try{localStorage.setItem('tip'+tab,1)}catch{}redraw(n=>n+1)}}><Buddy say={TIPS[tab]+' (Tap to close.)'}/></div>:null}
+function Working(){const [w,setW]=useState()
+  useEffect(()=>{let t;const on=e=>{clearTimeout(t);setW(e.detail);if(e.detail.done)t=setTimeout(()=>setW(),2500)};window.addEventListener('work',on);return()=>{window.removeEventListener('work',on);clearTimeout(t)}},[])
+  if(!w)return null
+  if(!w.busy)return <div className={'toast'+(w.bad?' bad':'')} role="status">{w.done}</div>
+  return w.busy==='Saving…'?<div className="topbar"/>:<div className="working" role="status"><Buddy say={w.busy}/><div className="dots"><i/><i/><i/></div></div>}
+function Dock({tab,setTab}){return <nav className="dock">{[['Today','Home',Home],['Courses','Library',BookOpen],['Ember','Ember',Sparkles],['Review','Cards',RotateCcw],['Progress','Progress',BarChart3]].map(([t,l,Icon])=><button key={t} className={(t===tab?'on ':'')+(t==='Ember'?'orb':'')} onClick={()=>setTab(t)}><Icon size={22}/><small>{l}</small></button>)}</nav>}
+function Ember({go}){return <><Buddy say="Hi, I’m Ember. What shall we do?"/><div className="tiles two">{[['Read','Summarise my notes'],['Review','Quiz me'],['Focus','Help me focus'],['Courses','Add a course unit']].map(([t,l])=><button key={t} onClick={()=>go(t)}>{l}</button>)}</div></>}
 function App(){const [reset,setReset]=useState(false)
   const [user,setUser]=useState(),[s,setS]=useState(),[tab,setTab]=useState('Today'),[err,setErr]=useState(''),[busy,setBusy]=useState(false)
   useEffect(()=>{const {data}=sb.auth.onAuthStateChange((ev,x)=>(ev==='PASSWORD_RECOVERY'&&setReset(true),setUser(x?.user.id||null)));return()=>data.subscription.unsubscribe()},[])
@@ -157,7 +190,7 @@ function App(){const [reset,setReset]=useState(false)
   if(user===null)return <Auth/>
   if(reset&&user)return <NewPassword done={()=>setReset(false)}/>
   if(!s)return <main>{err?<><p>{err}</p><button onClick={load}>Try again</button></>:'Loading…'}</main>
-  const Page={Today,Courses,Focus,Review,Progress,Read,Notes,Groups,Settings}[tab]
+  const Page={Today,Courses,Focus,Review,Progress,Read,Ember,Notes,Groups,Settings}[tab]
   return <><main>{err&&<p role="alert">{err}</p>}{!s.plan?<Onboarding save={save} go={setTab}/>:<><Guide key={tab} tab={tab}/><Page s={s} save={save} go={setTab}/></>}</main>
-  {s.plan&&<Menu tab={tab} setTab={setTab}/>}</>}
+  {s.plan&&<><Menu tab={tab} setTab={setTab}/><Dock tab={tab} setTab={setTab}/>{tab!=='Focus'&&<Mini open={()=>setTab('Focus')}/>}</>}<Working/></>}
 createRoot(document.getElementById('root')).render(<App/>)
