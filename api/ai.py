@@ -20,7 +20,10 @@ def make_cards(notes):
             cards.append((s.replace(w, "_____", 1), w))
     return cards[:30]
 
-IDEAS = ["Each member explains one idea from their course in five sentences. Find a link between two of them.",
+IDEAS = ["Explain one thing you learnt this week in two sentences.",
+         "Ask one question you are stuck on, then answer a classmate's.",
+         "Give one real-life example of a topic from your course."]
+OLD_IDEAS = ["Each member explains one idea from their course in five sentences. Find a link between two of them.",
          "Pick a campus problem. Each member suggests one way their field could help solve it.",
          "Write one quiz question for the group and answer someone else's."]
 

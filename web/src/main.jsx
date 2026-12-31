@@ -78,7 +78,7 @@ function Today({s,go}){const goal=s.plan.mins,h=new Date().getHours()
 function Courses({s,save,go}){const [add,setAdd]=useState(!s.courses.length),[term,setTerm]=useState('Year 1, Semester 1')
   async function create(e){const f=e.target,v=values(e);const u=units(term).find(u=>u.code===v.unit);if(await save('courses','POST',studySet(u,v.exam,v.own.trim()))){f.reset();setAdd(false)}}
   return <><h1>Library</h1><button className="soft" onClick={()=>go('Notes')}>Notes ({s.notes.length})</button>
-  <div className="sets">{s.courses.map((c,i)=><div className="card set" style={{borderTopColor:['#8b5cf6','#ff6b6b','#2dd4a7','#ffc043'][i%4]}} key={c.id}><h2>{c.name}</h2><p>{c.total} cards, {c.strong} strong</p><progress max={c.total||1} value={c.strong}/><details><summary>Topics and reference</summary><p className="notes">{c.notes}</p></details><button onClick={()=>go('Review')}>Study</button><button className="link" onClick={()=>confirm(`Delete ${c.name}?`)&&save('courses/'+c.id,'DELETE')}>Delete</button></div>)}</div>
+  <div className="sets">{s.courses.map((c,i)=><div className="card set" style={{borderTopColor:['#8b5cf6','#ff6b6b','#2dd4a7','#ffc043'][i%4]}} key={c.id}><h2>{c.name}</h2><p>{c.total} cards, {c.strong} strong</p><progress max={c.total||1} value={c.strong}/><details><summary>Topics and reference</summary><p className="notes">{c.notes}</p></details><button onClick={()=>go('Review')}>Study</button><button className="link" onClick={()=>confirm(`Delete ${c.name}? Its cards and saved summaries go too.`)&&save('courses/'+c.id,'DELETE')}>Delete</button></div>)}</div>
   {add?<form className="card" onSubmit={create}><h2>Add a course unit</h2><UnitPicker term={term} setTerm={setTerm}/><label>Course unit<select name="unit">{units(term).map(u=><option key={u.code} value={u.code}>{u.label}</option>)}</select></label><label>Exam date (optional)<input name="exam" type="date" min={iso()}/></label><label>Your own notes (optional)<textarea name="own" rows="4"/></label><button>Add</button></form>:<button className="choice go" onClick={()=>setAdd(true)}><Plus size={18}/> Add course unit</button>}</>}
 
 const readFocus=()=>{try{return JSON.parse(localStorage.getItem('focus'))||{acc:0}}catch{return {acc:0}}}
@@ -150,27 +150,36 @@ function Passage({p,ai,save,load}){const [view,setView]=useState(p.lesson?'notes
   {view==='text'?<Pretty text={p.text}/>:p.lesson?<><h3>In short</h3><p>{rich(p.lesson.summary)}</p><h3>Must remember</h3><ul>{p.lesson.points.map(x=><li key={x}>{rich(x)}</li>)}</ul><h3>Check yourself</h3>{p.lesson.questions.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</>
   :ai?<button onClick={async()=>{if(await save('reading','POST',{id:p.id,do:'lesson'}))await load()}}><Sparkles size={16}/> Summarise for me</button>:<p>AI notes are not set up.</p>}
   <button className="choice go" onClick={async()=>{if(await save('reading','POST',{id:p.id}))await load()}}>I’ve read this</button></article>}
+function Saved(){const [items,setItems]=useState(),[pick,setPick]=useState(''),[err,setErr]=useState('')
+  useEffect(()=>{call('summaries').then(x=>setItems(x.items)).catch(e=>setErr(e.message))},[])
+  const shown=(items||[]).filter(x=>!pick||x.course===pick)
+  return <><div className="noprint"><h1>Saved summaries</h1><p role="alert">{err}</p>{items&&<label>Course unit<select value={pick} onChange={e=>setPick(e.target.value)}><option value="">All courses</option>{[...new Set(items.map(x=>x.course))].map(c=><option key={c}>{c}</option>)}</select></label>}
+  {shown.length>0&&<button className="choice go" onClick={()=>window.print()}>Download as PDF</button>}{items&&!items.length&&<p>No summaries yet. Open Daily reading and tap “Summarise for me”.</p>}</div>
+  {shown.map((x,i)=><article className="card reader" key={x.id}>{x.course!==shown[i-1]?.course&&<h2>{x.course}</h2>}<h3>{x.topic||'Summary'}</h3><p>{rich(x.lesson.summary)}</p><ul>{x.lesson.points.map(p=><li key={p}>{rich(p)}</li>)}</ul><b>Check yourself</b><ol>{x.lesson.questions.map(([q,a])=><li key={q}>{q}<br/><em>Answer: {a}</em></li>)}</ol></article>)}</>}
+function theme(){const d=document.documentElement.classList.toggle('dark');try{localStorage.setItem('theme',d?'dark':'light')}catch{}}
+try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch{}
 async function readFile(file){
   if(!file.name.toLowerCase().endsWith('.pdf'))return file.text()
   const pdfjs=await import('pdfjs-dist'),worker=await import('pdfjs-dist/build/pdf.worker.min.js?url')
   pdfjs.GlobalWorkerOptions.workerSrc=worker.default
   const doc=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise,pages=[]
-  for(let n=1;n<=Math.min(doc.numPages,300);n++)pages.push((await(await doc.getPage(n)).getTextContent()).items.map(i=>i.str+(i.hasEOL?'\n':'')).join(''))
+  for(let n=1;n<=Math.min(doc.numPages,1200);n++)pages.push((await(await doc.getPage(n)).getTextContent()).items.map(i=>i.str+(i.hasEOL?'\n':'')).join(''))
   const count={},key=l=>l.replace(/\d+/g,'').trim()
   pages.forEach(p=>new Set(p.split('\n').map(key)).forEach(k=>count[k]=(count[k]||0)+1))
   return pages.map(p=>p.split('\n').filter(l=>key(l)&&!(pages.length>4&&count[key(l)]>pages.length*.4)).join(' ')).join(' ')}
 function Read({s,save,go}){const [r,setR]=useState(),[msg,setMsg]=useState(''),[busy,setBusy]=useState(false)
-  const load=()=>call('reading').then(setR).catch(e=>setMsg(e.message))
-  useEffect(()=>{load()},[])
+  const [course,setCourse]=useState('')
+  const load=()=>call('reading?course='+course).then(setR).catch(e=>setMsg(e.message))
+  useEffect(()=>{setR();load()},[course])
   async function upload(e){e.preventDefault();const f=e.target,file=f.file.files[0];setBusy(true);setMsg('Reading your file…')
-    try{if(!await save('courses/'+f.unit.value+'/material','POST',{text:await readFile(file)}))throw Error('Upload failed. The file needs selectable text, under 300 pages.')
+    try{if(!await save('courses/'+f.unit.value+'/material','POST',{text:await readFile(file)}))throw Error('Upload failed. The file needs selectable text, under 1,200 pages.')
       f.reset();setMsg('Added to your plan.');await load()}catch(x){setMsg(x.message)}setBusy(false)}
-  return <><h1>Today’s reading</h1>{r&&<><p>{r.done} of {r.total} passages read. Sized for {r.mins} minutes a day.</p><progress max={r.total||1} value={r.done}/>
+  return <><h1>Today’s reading</h1><label>Course unit<select value={course} onChange={e=>setCourse(e.target.value)}><option value="">All my courses</option>{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><button className="soft" onClick={()=>go('Saved')}>My saved summaries</button>{r&&<><p>{r.done} of {r.total} passages read. Sized for {r.mins} minutes a day.</p><progress max={r.total||1} value={r.done}/>
   {r.picks[0]&&<><p>{r.picks.length} left today</p><Passage key={r.picks[0].id+String(!!r.picks[0].lesson)} p={r.picks[0]} ai={r.ai} save={save} load={load}/></>}
   {!r.picks.length&&<Buddy say={r.total?'Today’s reading is done. Try your flashcards!':'Upload your notes and I’ll plan your reading.'}/>}{r.done>0&&<button onClick={()=>go('Review')}>Test what I read</button>}</>}
-  {s.courses.length?<form className="card" onSubmit={upload}><h2>Upload material</h2><label>Course unit<select name="unit">{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>PDF or text file<input name="file" type="file" accept=".pdf,.txt,.md" required/></label><button disabled={busy}>Upload</button><button type="button" className="link" onClick={async e=>{const id=e.target.form.unit.value;if(confirm('Remove all uploaded reading for this unit?')&&await save('courses/'+id+'/material','DELETE'))await load()}}>Remove this unit’s reading</button></form>:<button onClick={()=>go('Courses')}>Add a course unit first</button>}<p role="status">{msg}</p></>}
+  {s.courses.length?<form className="card" onSubmit={upload}><h2>Upload material</h2><label>Course unit<select name="unit" key={course} defaultValue={course||undefined}>{s.courses.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>PDF or text file<input name="file" type="file" accept=".pdf,.txt,.md" required/></label><button disabled={busy}>Upload</button><button type="button" className="link" onClick={async e=>{const id=e.target.form.unit.value;if(confirm('Remove this unit’s uploaded reading? Saved summaries are kept.')&&await save('courses/'+id+'/material','DELETE'))await load()}}>Remove this unit’s reading</button></form>:<button onClick={()=>go('Courses')}>Add a course unit first</button>}<p role="status">{msg}</p></>}
 function Menu({tab,setTab}){const [open,setOpen]=useState(false)
-  return <><button className="burger" aria-label="Menu" onClick={()=>setOpen(true)}><MenuIcon/></button>{open&&<div className="shade" onClick={()=>setOpen(false)}><nav className="drawer">{[['Today','Home',Home],['Courses','Library',BookOpen],['Read','Daily reading',NotebookPen],['Review','Flashcards',RotateCcw],['Focus','Focus timer',Timer],['Groups','Groups',Users],['Notes','Notes',NotebookPen],['Progress','Progress',BarChart3],['Settings','Profile',User]].map(([t,l,Icon])=><button key={t} className={t===tab?'on':''} onClick={()=>setTab(t)}><Icon size={20}/>{l}</button>)}</nav></div>}</>}
+  return <><button className="burger" aria-label="Menu" onClick={()=>setOpen(true)}><MenuIcon/></button>{open&&<div className="shade" onClick={()=>setOpen(false)}><nav className="drawer">{[['Today','Home',Home],['Courses','Library',BookOpen],['Read','Daily reading',NotebookPen],['Saved','Saved summaries',BookOpen],['Review','Flashcards',RotateCcw],['Focus','Focus timer',Timer],['Groups','Groups',Users],['Notes','Notes',NotebookPen],['Progress','Progress',BarChart3],['Settings','Profile',User]].map(([t,l,Icon])=><button key={t} className={t===tab?'on':''} onClick={()=>setTab(t)}><Icon size={20}/>{l}</button>)}<button onClick={theme}>◐ White / black</button></nav></div>}</>}
 const TIPS={Courses:'Your course units live here.',Review:'Flip the card, then tell me honestly how it went.',Focus:'Start small. Two minutes counts.',Groups:'Join classmates and take on a challenge.',Progress:'Every study day adds to your chain.'}
 function Guide({tab}){const [,redraw]=useState(0);let seen;try{seen=localStorage.getItem('tip'+tab)}catch{}
   return TIPS[tab]&&!seen?<div onClick={()=>{try{localStorage.setItem('tip'+tab,1)}catch{}redraw(n=>n+1)}}><Buddy say={TIPS[tab]+' (Tap to close.)'}/></div>:null}
@@ -190,7 +199,7 @@ function App(){const [reset,setReset]=useState(false)
   if(user===null)return <Auth/>
   if(reset&&user)return <NewPassword done={()=>setReset(false)}/>
   if(!s)return <main>{err?<><p>{err}</p><button onClick={load}>Try again</button></>:'Loading…'}</main>
-  const Page={Today,Courses,Focus,Review,Progress,Read,Ember,Notes,Groups,Settings}[tab]
+  const Page={Today,Courses,Focus,Review,Progress,Read,Saved,Ember,Notes,Groups,Settings}[tab]
   return <><main>{err&&<p role="alert">{err}</p>}{!s.plan?<Onboarding save={save} go={setTab}/>:<><Guide key={tab} tab={tab}/><Page s={s} save={save} go={setTab}/></>}</main>
   {s.plan&&<><Menu tab={tab} setTab={setTab}/><Dock tab={tab} setTab={setTab}/>{tab!=='Focus'&&<Mini open={()=>setTab('Focus')}/>}</>}<Working/></>}
 createRoot(document.getElementById('root')).render(<App/>)

@@ -14,3 +14,4 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [p for p in [BASE_DIR / "web/dist"] if p.exists()]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 USE_TZ = True
+DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024

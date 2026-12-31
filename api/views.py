@@ -218,9 +218,9 @@ def account(request, uid, today, b):
 def material(request, uid, today, b, pk):
     c = get_object_or_404(Course, pk=pk, user=uid)
     if request.method == "DELETE":
-        c.chunks.all().delete()
+        c.chunks.filter(lesson=None).delete()
         return
-    text = str(b["text"])[:400000]
+    text = str(b["text"])[:3000000]
     if len(text.split()) < 30:
         return JsonResponse({"error": "No readable text found. Scanned pages are not supported yet."}, status=400)
     new = plan_chunks(text, c.notes)
@@ -256,8 +256,12 @@ def reading(request, uid, today, b):
         Activity.objects.create(user=uid, date=today, mins=spent, xp=spent * 2)
         return
     # About 90 words per study minute leaves time for recall.
+    every = list(Course.objects.filter(user=uid))
+    one = int(request.GET.get("course") or 0)
+    if one:
+        mine = mine.filter(course=one)
     left = mins * 90 - sum(len(t.split()) for t in mine.filter(done=today).values_list("text", flat=True))
-    courses = sorted(Course.objects.filter(user=uid), key=lambda c: (c.exam is None or c.exam < today, c.exam or today, c.id))
+    courses = sorted([c for c in every if not one or c.id == one], key=lambda c: (c.exam is None or c.exam < today, c.exam or today, c.id))
     picks = []
     for core in (True, False):
         queues = [list(c.chunks.filter(done=None, core=core).order_by("pos")[:30]) for c in courses]
@@ -269,3 +273,8 @@ def reading(request, uid, today, b):
                     picks.append({"id": ch.id, "course": c.name, "topic": ch.topic, "text": ch.text, "core": core, "lesson": ch.lesson})
     total = mine.count()
     return JsonResponse({"picks": picks, "total": total, "done": mine.exclude(done=None).count(), "mins": mins, "ai": bool(os.getenv("AI_WORKER_URL"))})
+
+@api("GET")
+def summaries(request, uid, today, b):
+    rows = Chunk.objects.filter(course__user=uid).exclude(lesson=None).order_by("course__name", "pos")
+    return JsonResponse({"items": [{"id": c.id, "course": c.course.name, "topic": c.topic, "lesson": c.lesson} for c in rows.select_related("course")]})
